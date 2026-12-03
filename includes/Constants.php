@@ -47,6 +47,8 @@ final class Constants {
      */
     
     public const CRON_HOOK_PERSON_AVAILABILITY      = 'rrze-faudir_check_person_availability';
+    public const CRON_HOOK_AVAILABILITY_BATCH       = 'rrze_faudir_continue_person_availability';
+    public const OPTION_AVAILABILITY_RUN            = 'rrze_faudir_availability_run';
     public const CRON_HOOK_PERSON_AVAILABILITY_OLD  = 'check_person_availability';
     public const CRON_INTERVAL                      = 'twicedaily';
     public const PERSON_STATUS_ON_MISSING           = 'private';

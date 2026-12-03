@@ -15,71 +15,62 @@ final class Cron {
         $this->config = $config;
     }
 
-    /** Register scheduled checks and track manual status transitions. */
+    /** Register the recurring start, one-off continuations and profile status tracking. */
     public function register_hooks(): void {
         add_action(Constants::CRON_HOOK_PERSON_AVAILABILITY, [$this, 'check_api_person_availability']);
+        add_action(Constants::CRON_HOOK_AVAILABILITY_BATCH, [$this, 'check_api_person_availability']);
         add_action('transition_post_status', [$this, 'clear_previous_status_on_transition'], 10, 3);
         $this->migrate_scheduler_hook();
     }
 
+    /** Schedule the regular twice-daily availability check for the current site. */
     public function on_plugin_activation(): void {
         if (!wp_next_scheduled(Constants::CRON_HOOK_PERSON_AVAILABILITY)) {
             wp_schedule_event(time(), Constants::CRON_INTERVAL, Constants::CRON_HOOK_PERSON_AVAILABILITY);
         }
     }
 
-    public function on_plugin_deactivation(): void {
-        wp_clear_scheduled_hook(Constants::CRON_HOOK_PERSON_AVAILABILITY);
-    }
-
-    public function migrate_scheduler_hook(): void {
-        wp_clear_scheduled_hook(Constants::CRON_HOOK_PERSON_AVAILABILITY_OLD);
-
-        if (!wp_next_scheduled(Constants::CRON_HOOK_PERSON_AVAILABILITY)) {
-            wp_schedule_event(time(), Constants::CRON_INTERVAL, Constants::CRON_HOOK_PERSON_AVAILABILITY);
-        }
-    }
-
-    /** Check published profiles and those the directory check previously made private. */
-    public function check_api_person_availability(): void {
-        if (get_transient(Constants::TRANSIENT_AVAILABILITY_RUNNING)) {
+    /**
+     * Remove outstanding availability work on the sites being deactivated.
+     *
+     * @param bool $network_wide Whether WordPress is deactivating the plugin network-wide.
+     */
+    public function on_plugin_deactivation(bool $network_wide = false): void {
+        if (!$network_wide || !is_multisite()) {
+            AvailabilityBatch::clear();
             return;
         }
 
-        set_transient(
-            Constants::TRANSIENT_AVAILABILITY_RUNNING,
-            true,
-            (int) Constants::TRANSIENT_AVAILABILITY_TTL
-        );
-
-        try {
-            $post_type = (string) $this->config->get('person_post_type');
-            $api = new API($this->config);
-
-            $args = [
-                'post_type'              => $post_type,
-                'post_status'            => ['publish'],
-                'posts_per_page'         => -1,
-                'no_found_rows'          => true,
-                'fields'                 => 'ids',
-                'update_post_term_cache' => false,
-                'update_post_meta_cache' => false,
-                'rrze_multilang_suppress_locale_query' => true,
-                
-            ];
-            $posts = get_posts($args);
-            $args['post_status'] = 'private';
-            $args['meta_key'] = Constants::META_PREV_STATUS;
-            $args['meta_value'] = 'publish';
-            $posts = array_merge($posts, get_posts($args));
-            $run_id = wp_generate_uuid4();
-
-            foreach ($posts as $post_id) {
-                $this->check_single_post((int) $post_id, $api, $run_id);
+        $offset = 0;
+        do {
+            $sites = get_sites(['network_id' => get_current_network_id(), 'fields' => 'ids',
+                'number' => 100, 'offset' => $offset, 'orderby' => 'id', 'order' => 'ASC']);
+            foreach ($sites as $site) {
+                switch_to_blog((int) $site);
+                try {
+                    AvailabilityBatch::clear();
+                } finally {
+                    restore_current_blog();
+                }
             }
-        } finally {
-            delete_transient(Constants::TRANSIENT_AVAILABILITY_RUNNING);
-        }
+            $offset += count($sites);
+        } while (count($sites) === 100);
+    }
+
+    /** Replace the legacy schedule and ensure a recurring start exists on upgrades. */
+    public function migrate_scheduler_hook(): void {
+        wp_clear_scheduled_hook(Constants::CRON_HOOK_PERSON_AVAILABILITY_OLD);
+        $this->on_plugin_activation();
+    }
+
+    /**
+     * Process one bounded batch from a recurring start or a scheduled continuation.
+     *
+     * @param string $run_id ID supplied only by the continuation event.
+     */
+    public function check_api_person_availability(string $run_id = ''): void {
+        $worker = new AvailabilityBatch($this->config, $this);
+        $worker->process($run_id);
     }
 
     /**
