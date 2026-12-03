@@ -1,0 +1,12 @@
+{
+    "name": "rrze/faudir-tests",
+    "description": "WordPress integration tests for RRZE FAUdir",
+    "require-dev": {
+        "phpunit/phpunit": "^9.6",
+        "wp-phpunit/wp-phpunit": "^7.1",
+        "yoast/phpunit-polyfills": "^4.0"
+    },
+    "config": {
+        "vendor-dir": "../vendor"
+    }
+}

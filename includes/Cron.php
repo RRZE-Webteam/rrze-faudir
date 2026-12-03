@@ -15,8 +15,10 @@ final class Cron {
         $this->config = $config;
     }
 
+    /** Register scheduled checks and track manual status transitions. */
     public function register_hooks(): void {
         add_action(Constants::CRON_HOOK_PERSON_AVAILABILITY, [$this, 'check_api_person_availability']);
+        add_action('transition_post_status', [$this, 'clear_previous_status_on_transition'], 10, 3);
         $this->migrate_scheduler_hook();
     }
 
@@ -38,6 +40,7 @@ final class Cron {
         }
     }
 
+    /** Check published profiles and those the directory check previously made private. */
     public function check_api_person_availability(): void {
         if (get_transient(Constants::TRANSIENT_AVAILABILITY_RUNNING)) {
             return;
@@ -53,7 +56,7 @@ final class Cron {
             $post_type = (string) $this->config->get('person_post_type');
             $api = new API($this->config);
 
-            $posts = get_posts([
+            $args = [
                 'post_type'              => $post_type,
                 'post_status'            => ['publish'],
                 'posts_per_page'         => -1,
@@ -63,161 +66,165 @@ final class Cron {
                 'update_post_meta_cache' => false,
                 'rrze_multilang_suppress_locale_query' => true,
                 
-            ]);
+            ];
+            $posts = get_posts($args);
+            $args['post_status'] = 'private';
+            $args['meta_key'] = Constants::META_PREV_STATUS;
+            $args['meta_value'] = 'publish';
+            $posts = array_merge($posts, get_posts($args));
+            $run_id = wp_generate_uuid4();
 
             foreach ($posts as $post_id) {
-                $this->check_single_post((int) $post_id, $api);
+                $this->check_single_post((int) $post_id, $api, $run_id);
             }
         } finally {
             delete_transient(Constants::TRANSIENT_AVAILABILITY_RUNNING);
         }
     }
 
-    private function check_single_post(int $post_id, API $api): void {
-        $status = (string) get_post_status($post_id);
-
-        $person_id = (string) get_post_meta($post_id, 'person_id', true);
-        $person_id = trim($person_id);
-
-        if ($person_id === '') {
-            $this->handle_result($post_id, $status, false, [
-                'reason' => 'missing_person_id',
-            ]);
-            return;
+    /**
+     * Check the stored directory ID and apply a confirmed observation to this profile.
+     *
+     * @param int $post_id WordPress profile ID.
+     * @param API $api Directory client.
+     * @param string $run_id Stable ID across retries of the same scheduled pass.
+     * @param bool $can_change_status Whether a manual caller may change publication status.
+     * @return array|\WP_Error Fresh person data, confirmed absence, or diagnostic error.
+     */
+    public function check_single_post(int $post_id, API $api, string $run_id = '', bool $can_change_status = true): array|\WP_Error {
+        global $wpdb;
+        // A manual refresh can overlap the cron. Connection-scoped locks also release on a fatal exit.
+        $lock = 'rrze_faudir_post_' . md5(DB_NAME . ':' . $wpdb->posts . ':' . $post_id);
+        if ((int) $wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, 0)', $lock)) !== 1) {
+            return new \WP_Error('faudir_check_busy', __('This profile is already being checked.', 'rrze-faudir'));
         }
-
-        $person_data = $api->getPerson($person_id);
-        $ok = !($person_data === false || empty($person_data));
-
-        $this->handle_result($post_id, $status, $ok, [
-            'person_id' => $person_id,
-        ]);
-    }
-
-    private function handle_result(int $post_id, string $status, bool $ok, array $context = []): void {
-        if ($ok) {
-            $this->mark_success($post_id);
-
-            if ($status === Constants::PERSON_STATUS_ON_MISSING) {
-                $this->maybe_restore_from_private($post_id, $context);
+        try {
+            $person_id = (string) get_post_meta($post_id, 'person_id', true);
+            $result = $api->checkPersonAvailability($person_id);
+            $missing = is_wp_error($result) && $result->get_error_code() === API::PERSON_MISSING;
+            if (is_wp_error($result) && !$missing) {
+                return $result;
             }
 
-            return;
-        }
+            // Refresh the cache after HTTP: an editor could have changed the profile in the meantime.
+            wp_cache_delete($post_id, 'posts');
+            wp_cache_delete($post_id, 'post_meta');
+            if ($person_id !== (string) get_post_meta($post_id, 'person_id', true)
+                || get_post_type($post_id) !== $this->config->get('person_post_type')) {
+                return new \WP_Error('faudir_profile_changed', __('The profile changed during the availability check.', 'rrze-faudir'));
+            }
 
+            $status = get_post_status($post_id);
+            $auto_private = $status === Constants::PERSON_STATUS_ON_MISSING
+                && get_post_meta($post_id, Constants::META_PREV_STATUS, true) === 'publish';
+            if ($status !== 'publish' && !$auto_private) {
+                return $result;
+            }
+
+            $check = self::get_availability_state($post_id);
+            if (!$missing) {
+                $check['count'] = 0;
+                $check['last_failure_at'] = 0;
+            } elseif ($run_id === '' || $check['run_id'] !== $run_id) {
+                $check['count']++;
+                $check['last_failure_at'] = time();
+            }
+            if ($run_id !== '') {
+                $check['run_id'] = $run_id;
+            }
+            // Persist count and run together. A retried worker can finish a status change without counting twice.
+            if ($check !== get_post_meta($post_id, Constants::META_AVAILABILITY_CHECK, true)
+                && !update_post_meta($post_id, Constants::META_AVAILABILITY_CHECK, $check)) {
+                return new \WP_Error('faudir_save_failed', __('Unable to save the availability check.', 'rrze-faudir'));
+            }
+            if (!$missing) {
+                update_post_meta($post_id, Constants::META_LAST_SUCCESS_AT, time());
+            }
+            if (!$can_change_status) {
+                return $result;
+            }
+
+            if ($missing && $status === 'publish' && $check['count'] >= Constants::PERSON_AVAILABILITY_MAX_FAILURES) {
+                $update = $this->change_profile_status($post_id, Constants::PERSON_STATUS_ON_MISSING);
+                if (is_wp_error($update)) {
+                    return $update;
+                }
+                $this->add_private_alert($post_id, 'publish');
+            } elseif (!$missing && $auto_private) {
+                $update = $this->change_profile_status($post_id, 'publish');
+                if (is_wp_error($update)) {
+                    return $update;
+                }
+            }
+            return $result;
+        } finally {
+            $wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock));
+        }
+    }
+
+    /**
+     * Read the confirmed failure series for the current person ID.
+     *
+     * @param int $post_id WordPress profile ID.
+     * @return array{person_id:string, count:int, last_failure_at:int, run_id:string} Current series.
+     */
+    public static function get_availability_state(int $post_id): array {
+        $person_id = (string) get_post_meta($post_id, 'person_id', true);
+        $check = get_post_meta($post_id, Constants::META_AVAILABILITY_CHECK, true);
+        if (is_array($check) && ($check['person_id'] ?? null) === $person_id) {
+            return $check;
+        }
+        return ['person_id' => $person_id, 'count' => 0, 'last_failure_at' => 0, 'run_id' => ''];
+    }
+
+    /**
+     * Persist the new status and retain the recovery marker only for a successful automatic withdrawal.
+     *
+     * @param int $post_id WordPress profile ID.
+     * @param string $status Published or automatically private.
+     * @return true|\WP_Error Whether WordPress applied the requested transition.
+     */
+    private function change_profile_status(int $post_id, string $status): true|\WP_Error {
+        $post = ['ID' => $post_id, 'post_status' => $status];
         if ($status === Constants::PERSON_STATUS_ON_MISSING) {
-            $this->mark_failure_private($post_id);
-            return;
+            $post['meta_input'] = [Constants::META_PREV_STATUS => 'publish'];
         }
-
-        $this->mark_failure_published($post_id, $context);
+        $updated = wp_update_post($post, true);
+        if (is_wp_error($updated)) {
+            return $updated;
+        }
+        if (get_post_status($post_id) !== $status) {
+            if ($status === Constants::PERSON_STATUS_ON_MISSING) {
+                delete_post_meta($post_id, Constants::META_PREV_STATUS);
+            }
+            return new \WP_Error('faudir_status_unchanged', __('WordPress could not change the profile status.', 'rrze-faudir'));
+        }
+        if ($status === 'publish') {
+            delete_post_meta($post_id, Constants::META_PREV_STATUS);
+        }
+        return true;
     }
 
-    private function mark_success(int $post_id): void {
-        update_post_meta($post_id, Constants::META_LAST_SUCCESS_AT, time());
-        update_post_meta($post_id, Constants::META_LAST_FAILURE_AT, 0);
-        update_post_meta($post_id, Constants::META_FAILURE_COUNT, 0);
-    }
-
-    private function mark_failure_published(int $post_id, array $context = []): void {
-        $max = (int) Constants::PERSON_AVAILABILITY_MAX_FAILURES;
-
-
-        $count = (int) get_post_meta($post_id, Constants::META_FAILURE_COUNT, true);
-        $count = max(0, $count);
-        $count++;
-
-        $ts = time();
-
-        update_post_meta($post_id, Constants::META_LAST_FAILURE_AT, $ts);
-        update_post_meta($post_id, Constants::META_FAILURE_COUNT, $count);
-    
-        do_action( 'rrze.log.warning',"FAUdir\Cron (mark_failure_published): Post {$post_id} will be marked with failure",
-        [
-            'last_failure_key' => Constants::META_LAST_FAILURE_AT,
-            'last_failure_value' => $ts,
-            'failure_count_key' => Constants::META_FAILURE_COUNT,
-            'failure_count_value' => $count,
-            'context' => $context,
-        ]);
- 
-        if ($count >= $max) {
-            do_action( 'rrze.log.warning',"FAUdir\Cron (mark_failure_published): Post {$post_id} reached max failure count. Will be set to privat",
-            [
-                'last_failure_key' => Constants::META_LAST_FAILURE_AT,
-                'last_failure_value' => $ts,
-                'failure_count_key' => Constants::META_FAILURE_COUNT,
-                'failure_count_value' => $count,
-                'context' => $context,
-            ]);
-            $this->set_post_private($post_id, $context);
+    /**
+     * Release an automatic withdrawal marker when an editor moves the post out of private.
+     *
+     * @param string $new_status New post status.
+     * @param string $old_status Previous post status.
+     * @param \WP_Post $post Affected post.
+     */
+    public function clear_previous_status_on_transition(string $new_status, string $old_status, \WP_Post $post): void {
+        if ($old_status === Constants::PERSON_STATUS_ON_MISSING && $new_status !== $old_status
+            && $post->post_type === $this->config->get('person_post_type')) {
+            delete_post_meta($post->ID, Constants::META_PREV_STATUS);
         }
     }
 
-    private function mark_failure_private(int $post_id): void {
-        $count = (int) get_post_meta($post_id, Constants::META_FAILURE_COUNT, true);
-        $count = max(0, $count);
-        $count++;
-
-        update_post_meta($post_id, Constants::META_LAST_FAILURE_AT, time());
-        update_post_meta($post_id, Constants::META_FAILURE_COUNT, $count);
-    }
-
-    private function set_post_private(int $post_id, array $context = []): void {
-        $current = (string) get_post_status($post_id);
-
-        if ($current === Constants::PERSON_STATUS_ON_MISSING) {
-            return;
-        }
-
-        update_post_meta($post_id, Constants::META_PREV_STATUS, $current);
-   
-        $result = wp_update_post([
-            'ID'          => $post_id,
-            'post_status' => Constants::PERSON_STATUS_ON_MISSING,
-        ], true);
-        
-
-        if (is_wp_error($result)) {
-            do_action('rrze.log.error', "FAUdir\\Cron (set_post_private): wp_update_post failed", [
-                'post_id' => $post_id,
-                'error' => $result->get_error_message(),
-                'target_status' => Constants::PERSON_STATUS_ON_MISSING,
-                'context' => $context,
-            ]);
-            return;
-        }
-
-        $this->add_private_alert($post_id, $current);
-
-
-    }
-
-    private function maybe_restore_from_private(int $post_id, array $context = []): void {
-        $prev = (string) get_post_meta($post_id, Constants::META_PREV_STATUS, true);
-        $prev = trim($prev);
-
-        /**
-         * Schutz: Wenn META_PREV_STATUS fehlt, war das "private" vermutlich manuell gesetzt.
-         * Dann NICHT automatisch publishen.
-         */
-        if ($prev === '') {
-            return;
-        }
-
-        if (!get_post_status_object($prev)) {
-            $prev = 'publish';
-        }
-
-        wp_update_post([
-            'ID'          => $post_id,
-            'post_status' => $prev,
-        ]);
-
-        delete_post_meta($post_id, Constants::META_PREV_STATUS);
-        do_action( 'rrze.log.info',"FAUdir\Cron (maybe_restore_from_private) Person post recovered: {$post_id}", $context);
-    }
-    
+    /**
+     * Record an automatic withdrawal for the dashboard widget.
+     *
+     * @param int $post_id WordPress profile ID.
+     * @param string $old_status Status immediately before the withdrawal.
+     */
     private function add_private_alert(int $post_id, string $old_status): void {
         $opt = get_option(Constants::OPTION_DASHBOARD_PRIVATE_ALERTS, []);
         if (!is_array($opt)) {
@@ -240,18 +247,4 @@ final class Cron {
 
         update_option(Constants::OPTION_DASHBOARD_PRIVATE_ALERTS, $opt, false);
     }
- 
-    /*
-     * Damit ich den Status auch von der Ajax-Aktion aus CPT setzen kann brauche wir noch eine
-     * public funktion:
-     */
-    public function apply_availability_result(int $post_id, bool $ok, array $context = []): void {
-        $status = (string) get_post_status($post_id);
-        if ($status === '') {
-            return;
-        }
-
-        $this->handle_result($post_id, $status, $ok, $context);
-    }
 }
-  

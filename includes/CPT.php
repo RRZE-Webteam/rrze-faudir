@@ -211,8 +211,11 @@ class CPT {
     }
 
  
-    /*
-     * Zeige Zusatzfelder des CPT
+    /**
+     * Show editable profile fields and the most recent confirmed availability checks.
+     *
+     * @param \WP_Post $post Profile being edited.
+     * @return void
      */
     public function render_person_additional_fields($post) {
         wp_nonce_field('save_person_additional_fields', 'person_additional_fields_nonce');
@@ -245,8 +248,9 @@ class CPT {
          * Aktuelle Cron-Info zeigen, wenn vorhanden:
          */
         $last_success = (int) get_post_meta($post->ID, Constants::META_LAST_SUCCESS_AT, true);
-        $last_failure = (int) get_post_meta($post->ID, Constants::META_LAST_FAILURE_AT, true);
-        $fail_count   = (int) get_post_meta($post->ID, Constants::META_FAILURE_COUNT, true);
+        $availability = Cron::get_availability_state($post->ID);
+        $last_failure = $availability['last_failure_at'];
+        $fail_count = $availability['count'];
 
         echo '<hr>';
         echo '<p><strong>' . esc_html__('FAUdir', 'rrze-faudir') . ' ' . esc_html__('Data', 'rrze-faudir') .' (' . esc_html__('Read-only', 'rrze-faudir'). ')</strong></p>';      
@@ -280,7 +284,11 @@ class CPT {
             echo '<div class="faudir-meta-warning">';
             echo '<p><strong>' . esc_html__('Last error', 'rrze-faudir') . ':</strong> ' . esc_html($failure_str) . '</p>';
             echo '<p><strong>' . esc_html__('Error count', 'rrze-faudir') . ':</strong> ' . esc_html((string) $fail_count) . '</p>';
-            echo '<p><strong>' . esc_html__('This entry will be automatically unpublished and set to private if the persons profile cannot be accessed via FAUdir more than', 'rrze-faudir') . ' ' . Constants::PERSON_AVAILABILITY_MAX_FAILURES . ' ' . esc_html__('times. In this case, it must be assumed that the person has set their own FAUdir profile to private.', 'rrze-faudir') . '</strong></p>';
+            echo '<p><strong>' . esc_html(sprintf(
+                /* translators: %d: number of confirmed missing-person responses. */
+                __('After %d confirmed reports that the person is missing, a published profile will be set to private.', 'rrze-faudir'),
+                Constants::PERSON_AVAILABILITY_MAX_FAILURES
+            )) . '</strong></p>';
             echo '</div>';
         }
         
@@ -1212,8 +1220,10 @@ class CPT {
     }
     
     
-    /*
-     * Toolbox für das Resetten der Personendaten
+    /**
+     * Render the manual directory refresh controls for a person profile.
+     *
+     * @param \WP_Post $post Profile being edited.
      */
     public function render_person_cache_tools_metabox(\WP_Post $post): void {
         $post_type = $this->config->get('person_post_type');
@@ -1237,7 +1247,6 @@ class CPT {
 
         echo '<input type="hidden" id="rrze-faudir-refresh-nonce" value="' . esc_attr($nonce) . '">';
         echo '<input type="hidden" id="rrze-faudir-refresh-postid" value="' . esc_attr((string) $post->ID) . '">';
-        echo '<input type="hidden" id="rrze-faudir-refresh-personid" value="' . esc_attr($person_id) . '">';
 
         echo '<p>';
         echo '<button type="button" class="button button-primary" id="rrze-faudir-refresh-person-data">'
@@ -1249,8 +1258,10 @@ class CPT {
         echo '<div id="rrze-faudir-refresh-result" class="description" style="margin-top:8px;"></div>';
     }
     
-    /*
-     * Personendaten refreshen
+    /**
+     * Return a fresh availability check and update the contacts of a verified person.
+     *
+     * The post's stored identifier links this request to the profile the user may edit.
      */
     public function ajax_refresh_person_data(): void {
         check_ajax_referer('rrze_faudir_refresh_person_data', 'security');
@@ -1274,51 +1285,29 @@ class CPT {
             wp_send_json_error(['message' => __('Invalid post type.', 'rrze-faudir')], 400);
         }
 
-        $person_id_raw = isset($_POST['person_id']) ? (string) wp_unslash($_POST['person_id']) : '';
-        $person_id = FaudirUtils::sanitizePersonId($person_id_raw);
-        if ($person_id === null) {
-            wp_send_json_error(['message' => __('Invalid person_id.', 'rrze-faudir')], 400);
-        }
-
         $api = new API($this->config);
-
-        // Cache löschen und frisch holen (Person + Contacts)
-        $cache = new Cache($api->getApiBaseUrl());
-        $cache->deletePersonTransient($person_id);
-
-        $old_status = (string) get_post_status($post_id);
-        
-        $person = $api->getPerson($person_id);
-    //    $ok = (is_array($person) && !empty($person));
-        $ok = !($person === false || empty($person));
-        
-        
-        
         $cron = new Cron($this->config);
-        $cron->apply_availability_result($post_id, $ok, [
-            'person_id' => $person_id,
-            'source'    => 'manual_refresh',
-        ]);
+        $person = $cron->check_single_post(
+            $post_id, $api, '', current_user_can(get_post_type_object($post_type)->cap->publish_posts)
+        );
+        $new_status = get_post_status($post_id);
+        $fail_count = Cron::get_availability_state($post_id)['count'];
 
-        $new_status = (string) get_post_status($post_id);
-        $fail_count = (int) get_post_meta($post_id, Constants::META_FAILURE_COUNT, true);
-
-        if (!$ok) {
-            $message = __('Person not found or API error. Availability failure recorded.', 'rrze-faudir');
-
-            if ($old_status !== Constants::PERSON_STATUS_ON_MISSING && $new_status === Constants::PERSON_STATUS_ON_MISSING) {
-                $message = __('Person not found or API error. Maximum failures reached and the post was set to private.', 'rrze-faudir');
+        if (is_wp_error($person)) {
+            $missing = $person->get_error_code() === API::PERSON_MISSING;
+            $message = $person->get_error_message();
+            if ($missing && $new_status === Constants::PERSON_STATUS_ON_MISSING && $post->post_status === 'publish') {
+                $message .= ' ' . __('The profile was set to private.', 'rrze-faudir');
             }
-
-            wp_send_json_success([
-                'message'      => $message,
-                'reload'       => true,
-                'ok'           => false,
-                'post_status'  => $new_status,
-                'failure_count'=> $fail_count,
+            wp_send_json_error([
+                'message' => $message,
+                'reload' => $missing && $post->post_status !== $new_status,
+                'ok' => false,
+                'post_status' => $new_status,
+                'failure_count' => $fail_count,
             ]);
         }
-
+        $cache = new Cache($api->getApiBaseUrl());
         $refreshed = 0;
         $failed = 0;
 
@@ -1326,7 +1315,7 @@ class CPT {
         if (isset($person['contacts']) && is_array($person['contacts'])) {
             foreach ($person['contacts'] as $c) {
                 $cid = (string) ($c['identifier'] ?? '');
-                $cid = FaudirUtils::sanitizePersonId($cid);
+                $cid = FaudirUtils::sanitizeContactId($cid);
                 if ($cid !== null) {
                     $contact_ids[] = $cid;
                 }

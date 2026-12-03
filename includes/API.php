@@ -5,6 +5,12 @@ namespace RRZE\FAUdir;
 defined('ABSPATH') || exit;
 
 class API {
+    /** Maximum duration of one request to the directory, in seconds. */
+    public const HTTP_TIMEOUT = 15;
+
+    /** A successful exact identifier search confirmed that the person is absent. */
+    public const PERSON_MISSING = 'faudir_person_missing';
+
     private string $baseUrl = Constants::API_BASE_URL;
     private int $default_limit = Constants::DEFAULT_LIMIT;
     private string $api_key;
@@ -69,9 +75,10 @@ class API {
     
     
     /**
-     * Get a person
-     * @param $input is a FAUdir Identifier
-     * @return array|null on not found
+     * Read a person through the regular directory cache.
+     *
+     * @param string $input FAUdir person identifier or public profile URL.
+     * @return array|null Directory data, or null when it cannot be loaded.
      */
     public function getPerson(string $input): ?array {
         if ($this->api_key === '') {
@@ -86,6 +93,65 @@ class API {
         $url = trailingslashit($this->baseUrl) . 'persons/' . $personId;      
         $cacheKeyBasis = Constants::TRANSIENT_KEY_PERSON_PREFIX . $personId;
         return $this->makeRequest($url, 'GET', null, $cacheKeyBasis);
+    }
+
+    /**
+     * Check the current directory record before making a publication decision.
+     *
+     * @param string $personId Identifier stored on the WordPress profile.
+     * @return array|\WP_Error Matching live record, PERSON_MISSING, or a technical error.
+     */
+    public function checkPersonAvailability(string $personId): array|\WP_Error {
+        $personId = trim($personId);
+        if (str_starts_with($personId, Constants::FAUDIR_PUBLIC_PERSON_PREFIX)) {
+            $personId = substr($personId, strlen(Constants::FAUDIR_PUBLIC_PERSON_PREFIX));
+            $personId = explode('/', $personId, 2)[0];
+        }
+        $personId = strtolower(substr($personId, 0, strcspn($personId, '?#')));
+        if (!FaudirUtils::isValidPersonId($personId)) {
+            return new \WP_Error('faudir_invalid_person_id', __('The profile has no valid FAUdir person ID.', 'rrze-faudir'));
+        }
+        if ($this->api_key === '') {
+            return new \WP_Error('faudir_missing_key', __('No FAUdir API key is configured.', 'rrze-faudir'));
+        }
+
+        // A missing detail record has an empty HTTP 404, indistinguishable from a gateway failure.
+        // The exact list query gives a positive, paginated answer for both presence and absence.
+        $url = trailingslashit($this->baseUrl) . 'persons?limit=1&offset=0&lq=' . rawurlencode('identifier=' . $personId);
+        $response = $this->requestJson($url, true);
+        if (is_wp_error($response)) {
+            return $response;
+        }
+
+        $records = $response['data'];
+        $count = count($records);
+        $pagination = $response['pagination'] ?? null;
+        if ($count > 1 || !array_is_list($records) || !is_array($pagination)
+            || !empty($response['errors']) || !empty($response['error']) || ($response['success'] ?? true) === false) {
+            return new \WP_Error('faudir_invalid_page', __('FAUdir returned an unexpected search result.', 'rrze-faudir'));
+        }
+        $expected = ['limit' => 1, 'offset' => 0, 'page' => 1, 'count' => $count, 'total' => $count, 'remaining' => 0];
+        foreach ($expected as $key => $value) {
+            $actual = $pagination[$key] ?? null;
+            if ($actual !== $value && $actual !== (string) $value) {
+                return new \WP_Error('faudir_invalid_page', __('FAUdir returned inconsistent pagination.', 'rrze-faudir'));
+            }
+        }
+        if ($count === 0) {
+            $this->cache->deletePersonTransient($personId);
+            return new \WP_Error(self::PERSON_MISSING, __('FAUdir reports that this person was not found.', 'rrze-faudir'));
+        }
+
+        $person = $records[0];
+        $identifier = $person['identifier'] ?? null;
+        if (!is_array($person) || !is_string($identifier) || strtolower(trim($identifier)) !== $personId
+            || !(is_string($person['givenName'] ?? null) || is_string($person['familyName'] ?? null)
+                || is_array($person['contacts'] ?? null))) {
+            return new \WP_Error('faudir_invalid_record', __('FAUdir returned an unexpected person record.', 'rrze-faudir'));
+        }
+        $detailUrl = trailingslashit($this->baseUrl) . 'persons/' . $personId;
+        $this->cache->set($detailUrl, $person, Constants::TRANSIENT_KEY_PERSON_PREFIX . $personId);
+        return $person;
     }
     
     
@@ -354,8 +420,9 @@ class API {
      * Führt eine HTTP-Anfrage aus.
      *
      * @param string $url Die URL für die Anfrage.
-     * @param string $method Die HTTP-Methode ("GET" oder "POST").
-     * @param array|null $data Optional: Daten für POST-Anfragen.
+     * @param string $method Unterstützte HTTP-Methode: GET.
+     * @param array|null $data Zusätzliche URL-Parameter.
+     * @param string|null $cache_key_basis Optionaler Schlüssel für Einzelabfragen.
      * @return array|null Die JSON-Antwort als Array oder null bei Fehlern.
      */
     private function makeRequest(string $url, string $method, ?array $data = null, ?string $cache_key_basis = null): ?array {
@@ -381,42 +448,53 @@ class API {
             return $cached;
         }
         
-        $response = wp_remote_get($url, array(
-            'headers' => array(
-                'accept' => 'application/json',
-                'X-API-KEY' => $this->api_key
-            ),
-            'timeout' => 15,
-        ));
-
-        if (is_wp_error($response)) {
-            do_action('rrze.log.error', "FAUdir\API (makeRequest): WP_Error on {$url}: " . $response->get_error_message());
-            return null;
-        }
-        $code = (int) wp_remote_retrieve_response_code($response);
-        if ($code < 200 || $code >= 300) {
-            do_action('rrze.log.error', "FAUdir\API (makeRequest): HTTP {$code} on {$url}.");
-            return null;
-        }
-
-        $body = wp_remote_retrieve_body($response);
-        if (empty($body)) {
-            do_action('rrze.log.error', "FAUdir\\API (makeRequest): Empty body on {$url}.");
-            return null;
-        }
-
-        $decoded = json_decode($body, true);
-        if (!is_array($decoded)) {
-            do_action('rrze.log.error', "FAUdir\API (makeRequest): JSON decode error on {$url}: " . json_last_error_msg());
+        $decoded = $this->requestJson($url);
+        if (is_wp_error($decoded)) {
+            do_action('rrze.log.error', "FAUdir API: {$url}: " . $decoded->get_error_message());
             return null;
         }
 
         $this->cache->set($url, $decoded, $cache_key_basis);
 
         return $decoded;
-        
-        
     }
- 
 
+    /**
+     * Fetch an uncached JSON response while retaining transport and HTTP failures.
+     *
+     * @param string $url Directory endpoint URL.
+     * @param bool $expectPersonList Require a direct response containing a JSON data list.
+     * @return array|\WP_Error Decoded data or the cause of the failed lookup.
+     */
+    private function requestJson(string $url, bool $expectPersonList = false): array|\WP_Error {
+        $args = [
+            'headers' => ['accept' => 'application/json', 'X-API-KEY' => $this->api_key],
+            'timeout' => self::HTTP_TIMEOUT,
+        ];
+        if ($expectPersonList) {
+            // A redirect target cannot confirm an exact directory search.
+            $args['redirection'] = 0;
+        }
+        $response = wp_remote_get($url, $args);
+        if (is_wp_error($response)) {
+            return new \WP_Error('faudir_transport_error', $response->get_error_message());
+        }
+        $code = (int) wp_remote_retrieve_response_code($response);
+        if ($code < 200 || $code >= 300 || ($expectPersonList && $code !== 200)) {
+            return new \WP_Error('faudir_http', sprintf(
+                /* translators: %d: HTTP status code. */
+                __('FAUdir returned HTTP %d.', 'rrze-faudir'), $code
+            ), $code);
+        }
+        $body = wp_remote_retrieve_body($response);
+        if ($expectPersonList && !is_array(json_decode($body)->data ?? null)) {
+            // Decoding directly to associative arrays would also accept {"data":{}} as an empty list.
+            return new \WP_Error('faudir_invalid_page', __('FAUdir returned an unexpected search result.', 'rrze-faudir'));
+        }
+        $decoded = json_decode($body, true);
+        if (!is_array($decoded)) {
+            return new \WP_Error('faudir_invalid_response', __('FAUdir returned an unreadable response.', 'rrze-faudir'));
+        }
+        return $decoded;
+    }
 }

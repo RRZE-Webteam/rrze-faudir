@@ -174,8 +174,8 @@ jQuery(function ($) {
       }
     });
   }
-    // --- Refresh Person-Data from FAUdir (Metabox) ---
   if ($('#rrze-faudir-refresh-person-data').length) {
+    /** Fetch the stored profile and show the result in its editor metabox. */
     $('#rrze-faudir-refresh-person-data').on('click', function () {
       if (!window.rrzeFaudirAjax) return;
 
@@ -184,7 +184,6 @@ jQuery(function ($) {
       var $out = $('#rrze-faudir-refresh-result');
 
       var postId = $('#rrze-faudir-refresh-postid').val();
-      var personId = $('#rrze-faudir-refresh-personid').val();
 
       $out.removeClass('notice notice-error notice-success inline').empty();
 
@@ -194,32 +193,22 @@ jQuery(function ($) {
       $.post(rrzeFaudirAjax.ajax_url, {
         action: rrzeFaudirAjax.refresh_action,
         security: rrzeFaudirAjax.refresh_nonce,
-        post_id: postId,
-        person_id: personId
+        post_id: postId
       }).done(function (resp) {
-	if (resp && resp.success) {
-	  var noticeMsg = rrzeFaudirAjax.refresh_success_text;
-	  if (resp.data && resp.data.message) {
-	    noticeMsg = resp.data.message;
-	  }
+        var data = resp && resp.data;
+        var success = resp && resp.success;
+        var fallback = success ? rrzeFaudirAjax.refresh_success_text : rrzeFaudirAjax.refresh_unknown_text;
+        var message = (data && data.message) || fallback;
+        $out.addClass('notice inline').addClass(success ? 'notice-success' : 'notice-error')
+          .append($('<p>').text(message));
 
-	  $out.addClass('notice notice-success inline').html('<p>' + noticeMsg + '</p>');
-
-	  var confirmMsg = rrzeFaudirAjax.refresh_success_text + "\n\n" + rrzeFaudirAjax.refresh_reload_confirm;
-	  var doReload = window.confirm(confirmMsg);
-	  if (doReload) {
-	    window.location.reload();
-	    return;
-	  }
-	} else {
-	  var emsg = rrzeFaudirAjax.refresh_unknown_text;
-	  if (resp && resp.data && resp.data.message) {
-	    emsg = resp.data.message;
-	  }
-	  $out.addClass('notice notice-error inline').html('<p>' + emsg + '</p>');
-	}
-      }).fail(function () {
-        $out.addClass('notice notice-error inline').html('<p>' + rrzeFaudirAjax.refresh_failed_text + '</p>');
+        if (data && data.reload && window.confirm(message + "\n\n" + rrzeFaudirAjax.refresh_reload_confirm)) {
+          window.location.reload();
+        }
+      }).fail(function (xhr) {
+        var data = xhr.responseJSON && xhr.responseJSON.data;
+        $out.addClass('notice notice-error inline')
+          .append($('<p>').text((data && data.message) || rrzeFaudirAjax.refresh_failed_text));
       }).always(function () {
         $spinner.removeClass('is-active');
         $btn.prop('disabled', false);
