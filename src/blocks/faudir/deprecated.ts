@@ -3,7 +3,7 @@ import type { FaudirBlockAttributes } from "./types";
 
 interface AttributesV1 extends Record<string, unknown> {
   selectedCategory: string;
-  selectedPosts: string[];
+  selectedPosts: (string | number)[];
   selectedPersonIds: string[];
   selectedFormat: string;
   selectedFields: string[];
@@ -15,29 +15,52 @@ interface AttributesV1 extends Record<string, unknown> {
   sort: string;
   format_displayname: string;
   identifier: string;
+  initialSetup?: boolean;
+  display?: "person" | "org";
+  orgid?: string;
+  order?: string;
 }
 
+/**
+ * Detect a WordPress post ID saved as text by older block versions.
+ *
+ * @param value - An entry in the serialized post selection.
+ * @returns Whether the entry uses the legacy ID representation.
+ */
+function isLegacyPostId(value: unknown): boolean {
+  return typeof value === "string" && /^\d+$/.test(value);
+}
+
+/**
+ * Normalize legacy fields while retaining settings written by newer editors.
+ *
+ * @param attributes - Attributes parsed with the historical block schema.
+ * @returns Current attributes suitable for the next editor save.
+ */
 function migrateV2_2_11(
   attributes: Record<string, unknown>,
 ): FaudirBlockAttributes {
   const previousAttributes = attributes as AttributesV1;
-  const newAttributes: FaudirBlockAttributes = {
+  const hasModernSettings =
+    previousAttributes.display !== undefined ||
+    previousAttributes.orgid !== undefined ||
+    previousAttributes.order !== undefined;
+
+  return {
     ...previousAttributes,
     selectedPosts: previousAttributes.selectedPosts
+      .filter((id) => typeof id === "number" || isLegacyPostId(id))
       .map(Number)
       .filter(Number.isFinite),
-    initialSetup: false,
-    identifier: previousAttributes.identifier || "",
-    order: "asc",
-    display: "person",
-    orgid: "",
+    selectedFormat:
+      previousAttributes.selectedFormat === "kompakt"
+        ? "compact"
+        : previousAttributes.selectedFormat,
+    initialSetup: previousAttributes.initialSetup ?? hasModernSettings,
+    order: previousAttributes.order ?? "asc",
+    display: previousAttributes.display ?? "person",
+    orgid: previousAttributes.orgid ?? "",
   };
-
-  if (newAttributes.selectedFormat === "kompakt") {
-    newAttributes.selectedFormat = "compact";
-  }
-
-  return newAttributes;
 }
 
 const deprecated: BlockDeprecation<FaudirBlockAttributes>[] = [
@@ -95,15 +118,29 @@ const deprecated: BlockDeprecation<FaudirBlockAttributes>[] = [
         type: "string",
         default: "",
       },
+      // Gutenberg only passes fields declared here to the migration.
+      initialSetup: { type: "boolean" },
+      display: { type: "string", enum: ["person", "org"] },
+      orgid: { type: "string" },
+      order: { type: "string" },
     },
+    supports: { html: false, anchor: true },
+    /** Historical blocks were rendered on the server. */
     save() {
       return null;
     },
     migrate: migrateV2_2_11,
+    /**
+     * Recognize legacy values in the raw block comment before defaults apply.
+     *
+     * @param attributes - Attributes present in the saved post content.
+     * @returns Whether this comment needs migration.
+     */
     isEligible(attributes) {
       return (
-        typeof attributes.initialSetup === "undefined" ||
-        attributes.selectedFormat === "kompakt"
+        attributes.selectedFormat === "kompakt" ||
+        (Array.isArray(attributes.selectedPosts) &&
+          attributes.selectedPosts.some(isLegacyPostId))
       );
     },
   },

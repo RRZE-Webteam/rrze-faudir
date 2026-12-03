@@ -13,6 +13,7 @@
     "lint:css": "wp-scripts lint-style \"src/blocks/**/*.scss\"",
     "lint:js": "wp-scripts lint-js \"src/blocks/**/*.{js,jsx,ts,tsx}\"",
     "typecheck": "tsc --noEmit",
+    "test:js": "wp-scripts test-unit-js --runInBand --transformIgnorePatterns='/node_modules/(?!(uuid|marked)/)'",
     "packages-update": "wp-scripts packages-update",
     "make-pot": "wp i18n make-pot . languages/rrze-faudir.pot --slug=rrze-faudir --domain=rrze-faudir --exclude=node_modules,src",
     "make-json": "wp i18n make-json languages/ --no-purge",
