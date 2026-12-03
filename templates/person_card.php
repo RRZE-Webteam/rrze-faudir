@@ -5,6 +5,10 @@ use RRZE\FAUdir\Person;
 if (!defined('ABSPATH')) {
     exit;
 }
+
+if (empty($persons) && !$this->config->get('show_error_message')) {
+    return;
+}
 ?>
 <div class="faudir">
 <?php

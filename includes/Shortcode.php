@@ -25,10 +25,14 @@ class Shortcode {
     }
   
     
-    /*
-     * Main render funktion: Für Shortcodes und Blocks
+    /**
+     * Render a directory shortcode and cache the HTML for the applicable frontend settings.
+     *
+     * @param array|string $atts Shortcode attributes supplied by WordPress.
+     * @param string|null $content Enclosed shortcode content.
+     * @return string Rendered directory markup.
      */
-    public function render($atts, $content = null): string {        
+    public function render($atts, $content = null): string {
         // Only return early if it's a pure admin page, not the block editor        
         if (is_admin() && !wp_doing_ajax() && !(defined('REST_REQUEST') && REST_REQUEST)) {
             return '';
@@ -95,7 +99,9 @@ class Shortcode {
         
 
         ksort($atts);
-        $cache_key = Constants::TRANSIENT_PREFIX_SHORTCODE . md5(wp_json_encode($atts));
+        $cache_key = Constants::TRANSIENT_PREFIX_SHORTCODE . md5(wp_json_encode([
+            $atts, (bool) $this->config->get('show_error_message'),
+        ]));
         
         if (!empty($this->config->get('cache_timeout'))) {
             $cache_timeout = intval($this->config->get('cache_timeout')) * 60;
@@ -241,22 +247,25 @@ class Shortcode {
     }
 
     
-    /*
-     * Create Output for Person Display
+    /**
+     * Render people that match both the directory query and the local filters.
+     *
+     * @param array $atts Normalized shortcode attributes.
+     * @param string[] $show_fields Fields to display.
+     * @return string Person markup or the configured empty-result response.
      */
-    public function createPersonOutput(array $atts, array $show_fields): string {                
+    public function createPersonOutput(array $atts, array $show_fields): string {
         $args = $this->normalizePersonArgs($atts);
         $args = $this->applyRoleFallback($args);
             
         // do_action( 'rrze.log.info',"FAUdir\Shortcode (createPersonOutput): Args",$args);
         $persons = $this->fetchPersonsForPersonDisplay($args);
-        
-        
-        // do_action( 'rrze.log.info',"FAUdir\Shortcode (createPersonOutput): Persons",$persons);
-        if (empty($persons)) {
-             return $this->createErrorOut(__('No people could be found for display using the specified parameters.', 'rrze-faudir'), 'createPersonOutput');
+        if ($persons) {
+            $persons = $this->applyPostFetchFilters($persons, $args);
         }
-        $persons = $this->applyPostFetchFilters($persons, $args);
+        if (!$persons) {
+            return $this->createErrorOut(__('No people could be found for display using the specified parameters.', 'rrze-faudir'), 'createPersonOutput');
+        }
 
         $persons = self::sortPersons(
             $persons,
@@ -421,10 +430,14 @@ class Shortcode {
     }
     
     
-    /*
-     * Create Output for Org Display
+    /**
+     * Render the requested organization or its configured empty-result response.
+     *
+     * @param array $atts Normalized shortcode attributes.
+     * @param string[] $show_fields Fields to display.
+     * @return string Organization markup or a frontend diagnostic when enabled.
      */
-    public function createOrgOutput(array $atts, array $show_fields): string {     
+    public function createOrgOutput(array $atts, array $show_fields): string {
         $orgnr      = $atts['orgnr'];
             // Org Nr der Einrichtung, die anzuzeigen ist
         $orgid      = $atts['orgid'];
@@ -436,31 +449,24 @@ class Shortcode {
         
         $org = new Organization();
         $org->setConfig($this->config);
-        if (FaudirUtils::isValidOrgnr($orgnr)) {   
-            
-            $id = $org->getIdentifierbyOrgnr($orgnr);
-            $orgid = FaudirUtils::sanitizeOrganizationId($id);
-            if ($orgid !== null) {
-                $org->getOrgbyAPI($orgid);
-                $orgdata = $org->toArray();
-            } else {
+        if (FaudirUtils::isValidOrgnr($orgnr)) {
+            $orgid = FaudirUtils::sanitizeOrganizationId($org->getIdentifierbyOrgnr($orgnr));
+            if ($orgid === null) {
                 return $this->createErrorOut(__('Bad value for parameter orgnr', 'rrze-faudir'), 'createOrgOutput');
             }
         } elseif (!empty($orgid)) {
-            $oid = FaudirUtils::sanitizeOrganizationId($orgid);
-            if ($oid !== null) {
-                $org->getOrgbyAPI($oid);
-                $orgdata = $org->toArray();
-            } else {
+            $orgid = FaudirUtils::sanitizeOrganizationId($orgid);
+            if ($orgid === null) {
                 return $this->createErrorOut(__('Bad value for parameter orgid', 'rrze-faudir'), 'createOrgOutput');
             }
-
         } else {
             return $this->createErrorOut(__('Invalid oder missing parameter orgnr or orgid', 'rrze-faudir'), 'createOrgOutput');
         }
-        
-        
-           
+
+        if (!$org->getOrgbyAPI($orgid)) {
+            return $this->createErrorOut(__('No org entry could be found.', 'rrze-faudir'), 'createOrgOutput');
+        }
+
         $template_dir = plugin()->getPath() . 'templates/';
         $template = new Template($this->config, $template_dir);
      
@@ -469,7 +475,7 @@ class Shortcode {
         $templatefile = $display.'_'.$atts['format'];
         return $template->render($templatefile, [
             'show_fields'   => $show_fields,
-            'orgdata'       => $orgdata,
+            'orgdata'       => $org->toArray(),
             'url'           => $url,
         ]);
        

@@ -7,6 +7,10 @@ use RRZE\FAUdir\Person;
 if (!defined('ABSPATH')) {
     exit; // Exit if accessed directly
 }
+
+if (empty($persons) && !$this->config->get('show_error_message')) {
+    return;
+}
 ?>
 <div class="faudir">
     <?php 
@@ -35,20 +39,14 @@ if (!defined('ABSPATH')) {
             
             
             foreach ($persons as $persondata) { 
-                if (isset($persondata['error'])) {
+                if (empty($persondata) || isset($persondata['error'])) {
                     if ($this->config->get('show_error_message')) {
                         ?>
                         <li class="faudir-error">
-                            <?php echo esc_html($persondata['message']); ?>
+                            <?php echo esc_html($persondata['message'] ?? __('No contact entry could be found.', 'rrze-faudir')); ?>
                         </li>
                         <?php
                     }
-                    continue;
-                }
-                if (empty($persondata)) {
-                    ?>
-                    <li class="faudir-error"><?php echo esc_html__('No contact entry could be found.', 'rrze-faudir'); ?></li>
-                    <?php
                     continue;
                 }
                 

@@ -87,14 +87,15 @@ class BlockRegistration {
     }
 
     /**
-     * Render and Process the dynamic FAUdir Block
-     * @param $attributes
-     * @return string The Shortcode Output | An error message if no shortcode is present.
+     * Render the dynamic FAUdir block using the site's frontend error setting.
+     *
+     * @param array $attributes Saved block attributes.
+     * @return string Shortcode output, including an intentionally empty result.
      */
     public static function render_faudir_block($attributes): string {
         try {
             if (!shortcode_exists('faudir')) {
-                throw new Exception('FAUdir shortcode is not registered');
+                throw new Exception(__('FAUdir shortcode is not registered', 'rrze-faudir'));
             }
             /*            
             do_action('rrze.log.info', 'FAUdir\\BlockRegistration (render_faudir_block): context',
@@ -198,14 +199,12 @@ class BlockRegistration {
            //  do_action('rrze.log.info', 'FAUdir\\BlockRegistration (generated shortcode from block): '. $shortcode);
                      
                      
-            $output = do_shortcode($shortcode);
-
-            if (trim($output) === '') {
-                throw new Exception(esc_html__('No output avaible', 'rrze-faudir'));
-            }
-
-            return $output;
+            return do_shortcode($shortcode);
         } catch (Exception $e) {
+            do_action('rrze.log.error', 'FAUdir: Could not render block.', $e->getMessage());
+            if (!(new Config())->get('show_error_message')) {
+                return '';
+            }
             return sprintf(
                 '<div class="faudir-error">%s</div>',
                 esc_html($e->getMessage())

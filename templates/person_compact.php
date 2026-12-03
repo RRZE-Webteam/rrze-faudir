@@ -7,6 +7,9 @@ if (!defined('ABSPATH')) {
     exit; // Exit if accessed directly
 }
 
+if (empty($persons) && !$this->config->get('show_error_message')) {
+    return;
+}
 ?>
 <div class="faudir">
 <?php
