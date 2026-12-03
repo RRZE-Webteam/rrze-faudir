@@ -756,12 +756,27 @@ class CPT {
         }
     }
 
-    /* 
-     *  AJAX: Person anlegen (wird über das Backend aufgerufen)
-     *  Legt nur den Beitrag an + person_id, keine API-Felder werden persistiert.
+    /**
+     * Whether the current user can create a person and immediately publish it.
+     *
+     * @return bool True when both capabilities of the registered post type are granted.
      */
-    public function ajax_create_custom_person() {
+    public function can_publish_new_person(): bool {
+        $type = get_post_type_object($this->config->get('person_post_type'));
+        return $type && current_user_can($type->cap->create_posts) && current_user_can($type->cap->publish_posts);
+    }
+
+    /**
+     * Publish a person selected in the directory search after verifying the request and its author.
+     *
+     * @return void Sends the new post and edit URL as a JSON response.
+     */
+    public function ajax_create_custom_person(): void {
         check_ajax_referer('rrze_faudir_api_nonce', 'security');
+
+        if (!$this->can_publish_new_person()) {
+            wp_send_json_error(__('Insufficient permissions.', 'rrze-faudir'), 403);
+        }
 
         $post_type = $this->config->get('person_post_type');
 
@@ -779,7 +794,7 @@ class CPT {
             'post_title'  => $person_name,
             'post_type'   => $post_type,
             'post_status' => 'publish',
-        ]);
+        ], true);
 
         if (is_wp_error($post_id)) {
             wp_send_json_error($post_id->get_error_message());

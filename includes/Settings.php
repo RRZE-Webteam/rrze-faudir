@@ -17,12 +17,13 @@ class Settings {
     }
 
 
-    /*
-     * Register Hooks
+    /**
+     * Register administration screens, Settings API callbacks and AJAX actions.
      */
     public function register_hooks(): void {
         add_action('admin_menu', [$this, 'add_admin_menu']);
         add_action('admin_init', [$this, 'settings_init']);
+        add_action('load-options.php', [$this, 'register_form_sanitizer']);
 
         // Admin-Post + AJAX
         add_action('admin_post_delete_default_organization', [$this, 'delete_default_organization']);
@@ -48,8 +49,8 @@ class Settings {
     }
 
 
-    /*
-     * Settings init (Sections & Fields)
+    /**
+     * Register both groups of settings under the existing site option.
      */
     public function settings_init(): void {
         
@@ -57,13 +58,8 @@ class Settings {
         $this->config->maybeMigrateStoredOptions();
 
         
-        // Gleiche Option unter zwei Gruppen registrieren
-        register_setting('rrze_faudir_general', 'rrze_faudir_options', [
-            'sanitize_callback' => [$this, 'sanitize_options'],
-        ]);
-        register_setting('rrze_faudir_admin', 'rrze_faudir_options', [
-            'sanitize_callback' => [$this, 'sanitize_options'],
-        ]);
+        register_setting('rrze_faudir_general', 'rrze_faudir_options');
+        register_setting('rrze_faudir_admin', 'rrze_faudir_options');
 
         // Capabilities für Submit auf options.php:
         add_filter('option_page_capability_rrze_faudir_general', [$this, 'cap_general']);
@@ -71,6 +67,13 @@ class Settings {
 
         // Sections & Fields wie gehabt
         $this->register_sections_and_fields();
+    }
+
+    /**
+     * Scope partial form updates to options.php. Internal full-option writes use Config directly.
+     */
+    public function register_form_sanitizer(): void {
+        add_filter('sanitize_option_rrze_faudir_options', [$this, 'sanitize_options']);
     }
     
     // Capability-Callbacks
@@ -875,11 +878,14 @@ class Settings {
         exit;
     }
 
-    /*
-     * Alle Config Werte in der DB resetten
+    /**
+     * Restore this site's defaults when an administrator confirms the reset.
      */
     public function reset_defaults(): void {
         check_ajax_referer('rrze_faudir_reset_defaults_nonce', 'security');
+        if (!current_user_can('manage_options')) {
+            wp_send_json_error(__('Insufficient permissions.', 'rrze-faudir'), 403);
+        }
 
         $defaults = $this->config->getOverwriteableOptionDefaults();
         $defaults['version'] =  $this->config->getConfigVersion();
@@ -889,34 +895,29 @@ class Settings {
         wp_send_json_success(__('Settings have been reset to default values.', 'rrze-faudir'));
     }
 
+    /**
+     * Remove FAUdir transient values and expiry records owned by the current site.
+     */
     public function clear_cache(): void {
         global $wpdb;
 
-        $base = Constants::TRANSIENT_PREFIX_BASE;
-        $like = $wpdb->esc_like($base) . '%';
+        check_ajax_referer('rrze_faudir_clear_cache', 'security');
+        if (!current_user_can('manage_options')) {
+            wp_send_json_error(__('Insufficient permissions.', 'rrze-faudir'), 403);
+        }
 
-        // wp_options (Single Site)
-        $wpdb->query($wpdb->prepare(
-            "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s",
-            '_transient_' . $like
+        $options = $wpdb->get_col($wpdb->prepare(
+            "SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s OR option_name LIKE %s",
+            $wpdb->esc_like('_transient_' . Constants::TRANSIENT_PREFIX_BASE) . '%',
+            $wpdb->esc_like('_transient_timeout_' . Constants::TRANSIENT_PREFIX_BASE) . '%'
         ));
-
-        $wpdb->query($wpdb->prepare(
-            "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s",
-            '_transient_timeout_' . $like
-        ));
-
-        // Multisite
-        if (is_multisite()) {
-            $wpdb->query($wpdb->prepare(
-                "DELETE FROM {$wpdb->sitemeta} WHERE meta_key LIKE %s",
-                '_site_transient_' . $like
-            ));
-
-            $wpdb->query($wpdb->prepare(
-                "DELETE FROM {$wpdb->sitemeta} WHERE meta_key LIKE %s",
-                '_site_transient_timeout_' . $like
-            ));
+        foreach ($options as $option_name) {
+            if (!delete_option($option_name) && $wpdb->last_error !== '') {
+                break;
+            }
+        }
+        if ($wpdb->last_error !== '') {
+            wp_send_json_error(__('Error clearing cache.', 'rrze-faudir'), 500);
         }
 
         do_action('rrze.log.info', 'FAUdir\\Settings (clear_cache): All faudir transients cleared.');
@@ -983,12 +984,14 @@ class Settings {
     }
     
     
-    /*
-     * Ajax request zur Suche nach Personen
+    /**
+     * Return matching people and the actions available to the current editor.
      */
-    
     public function search_person_ajax(): void {
         check_ajax_referer('rrze_faudir_api_nonce', 'security');
+        if (!current_user_can('edit_posts')) {
+            wp_send_json_error(__('Insufficient permissions.', 'rrze-faudir'), 403);
+        }
 
         $personId           = isset($_POST['person_id'])   ? sanitize_text_field($_POST['person_id'])   : '';
         $givenName          = isset($_POST['given_name'])  ? rawurlencode(sanitize_text_field($_POST['given_name']))  : '';
@@ -1042,6 +1045,7 @@ class Settings {
         $contacts = $response['data'] ?? [];
         if (!empty($contacts)) {
             $output = '<div class="contacts-wrapper">';
+            $can_publish = $this->cpt->can_publish_new_person();
             foreach ($contacts as $contact) {
                 $personalTitle = isset($contact['personalTitle']) ? $contact['personalTitle'] . ' ' : '';
                 $name = esc_html($personalTitle . $contact['givenName'] . ' ' . $contact['familyName']);
@@ -1074,7 +1078,7 @@ class Settings {
                 if (!empty($existing_post)) {
                     $edit_link = get_edit_post_link($existing_post[0]->ID);
                     $output .= "<a href='" . esc_url($edit_link) . "' class='edit-person button'><span class='dashicons dashicons-edit'></span> " . esc_html__('Edit', 'rrze-faudir') . "</a>";
-                } else {
+                } elseif ($can_publish) {
                     $output .= "<button class='add-person button' data-name='" . esc_attr($name) . "' data-id='" . esc_attr($identifier) . "' data-include-default-org='" . ($includeDefaultOrg ? '1' : '0') . "'><span class='dashicons dashicons-plus'></span> ". esc_html__('Add', 'rrze-faudir') . "</button>";
                 }
 
@@ -1172,6 +1176,9 @@ class Settings {
         wp_send_json_success($output);
     }
 
+    /**
+     * Save the selected organization and its sanitized identifiers for the current site.
+     */
     public function save_default_organization(): void {
         if (!current_user_can('edit_posts')) {
             wp_die(esc_html__('You do not have sufficient permissions to access this page.', 'rrze-faudir'));
@@ -1181,8 +1188,8 @@ class Settings {
         $org_ids = [];
         if (isset($_POST['org_ids'])) {
             $decoded = json_decode(stripslashes((string) $_POST['org_ids']), true);
-            if (json_last_error() === JSON_ERROR_NONE) {
-                $org_ids = $decoded;
+            if (is_array($decoded)) {
+                $org_ids = array_values(array_filter(array_map('sanitize_text_field', $decoded)));
             }
         }
 
@@ -1203,90 +1210,61 @@ class Settings {
         exit;
     }
 
-    public function sanitize_options(array $new_options): array {
-        $existing = $this->config->getRawOptions();
-        if (!is_array($existing)) {
-            $existing = [];
+    /**
+     * Merge the submitted fields of the group authorized by WordPress into the saved site option.
+     *
+     * @param mixed $new_options Unslashed options.php form input, or null for a missing field.
+     * @return array Previously stored settings with permitted, sanitized changes applied.
+     */
+    public function sanitize_options(mixed $new_options): array {
+        global $option_page;
+        $merged = $this->config->getRawOptions();
+        $new_options = is_array($new_options) ? $new_options : [];
+
+        if ($option_page === 'rrze_faudir_admin' && current_user_can('manage_options')) {
+            if (isset($new_options['api_key'])) {
+                $merged['api_key'] = sanitize_text_field($new_options['api_key']);
+            }
+            if (isset($new_options['person_slug']) && is_string($new_options['person_slug'])) {
+                $merged['person_slug'] = sanitize_title($new_options['person_slug']);
+            }
+            if (isset($new_options['redirect_archivpage_uri']) && is_string($new_options['redirect_archivpage_uri'])) {
+                $merged['redirect_archivpage_uri'] = esc_url_raw($new_options['redirect_archivpage_uri']);
+            }
+            if (isset($new_options['cache_timeout']) && is_scalar($new_options['cache_timeout'])) {
+                $merged['cache_timeout'] = max(Constants::TRANSIENT_CACHE_TIMEOUT, (int) $new_options['cache_timeout']);
+            }
+            $checkboxes = ['enable_history'];
+        } elseif ($option_page === 'rrze_faudir_general' && current_user_can('edit_posts')) {
+            if (isset($new_options['jobtitle_format'])) {
+                $merged['jobtitle_format'] = sanitize_text_field($new_options['jobtitle_format']);
+            }
+            foreach (['show_output_fields_person_default', 'show_output_fields_person_page', 'show_output_fields_org_default'] as $field) {
+                if (isset($new_options[$field]) && is_array($new_options[$field])) {
+                    $merged[$field] = array_values(array_unique(array_map('sanitize_text_field', $new_options[$field])));
+                }
+            }
+            $checkboxes = [
+                'fallback_link_faudir',
+                'default_fallback_displayname',
+                'show_error_message',
+                'default_normalize_honorificPrefix',
+                'redirect_to_canonicals',
+                'default_visible_copyrightmeta',
+                'default_visible_bildunterschrift',
+                'default_placeholder_image_with_signature',
+            ];
+        } else {
+            return $merged;
         }
 
-        $merged = $existing;
-
-        if (array_key_exists('api_key', $new_options)) {
-            $merged['api_key'] = sanitize_text_field($new_options['api_key']);
-        }
-
-        if (array_key_exists('jobtitle_format', $new_options)) {
-            $merged['jobtitle_format'] = sanitize_text_field($new_options['jobtitle_format']);
-        }
-
-        if (array_key_exists('person_slug', $new_options)) {
-            $merged['person_slug'] = sanitize_title($new_options['person_slug']);
-        }
-
-        if (array_key_exists('redirect_archivpage_uri', $new_options)) {
-            $merged['redirect_archivpage_uri'] = esc_url_raw($new_options['redirect_archivpage_uri']);
-        }
-
-        if (array_key_exists('cache_timeout', $new_options)) {
-            $min = (int) Constants::TRANSIENT_CACHE_TIMEOUT;
-            $merged['cache_timeout'] = max($min, (int) $new_options['cache_timeout']);
-        }
-
-        $checkboxes = [
-            'fallback_link_faudir',
-            'default_fallback_displayname',
-            'show_error_message',
-            'default_normalize_honorificPrefix',
-            'redirect_to_canonicals',
-            'default_visible_copyrightmeta',
-            'default_visible_bildunterschrift',
-            'default_placeholder_image_with_signature',
-            'enable_history',
-        ];
-
-        foreach ($checkboxes as $cb) {
-            if (array_key_exists($cb, $new_options)) {
-                $merged[$cb] = !empty($new_options[$cb]) ? 1 : 0;
+        foreach ($checkboxes as $field) {
+            if (array_key_exists($field, $new_options)) {
+                $merged[$field] = empty($new_options[$field]) ? 0 : 1;
             }
         }
 
-        if (array_key_exists('show_output_fields_person_default', $new_options)) {
-            $merged['show_output_fields_person_default'] = array_values(array_unique(array_map(
-                'sanitize_text_field',
-                (array) $new_options['show_output_fields_person_default']
-            )));
-        }
-
-        if (array_key_exists('show_output_fields_person_page', $new_options)) {
-            $merged['show_output_fields_person_page'] = array_values(array_unique(array_map(
-                'sanitize_text_field',
-                (array) $new_options['show_output_fields_person_page']
-            )));
-        }
-
-        if (array_key_exists('show_output_fields_org_default', $new_options)) {
-            $merged['show_output_fields_org_default'] = array_values(array_unique(array_map(
-                'sanitize_text_field',
-                (array) $new_options['show_output_fields_org_default']
-            )));
-        }
-
-        if (array_key_exists('default_organization', $new_options) && is_array($new_options['default_organization'])) {
-            $d = $new_options['default_organization'];
-            $merged['default_organization'] = [
-                'ids'   => array_values(array_map('sanitize_text_field', (array) ($d['ids'] ?? []))),
-                'name'  => sanitize_text_field($d['name'] ?? ''),
-                'orgnr' => sanitize_text_field($d['orgnr'] ?? ''),
-            ];
-        }
-
-        if (isset($existing['version'])) {
-           $merged['version'] = (int) $existing['version'];
-       } else {
-           $merged['version'] = $this->config->getConfigVersion();
-       }
-
-       return $this->config->filterAllowedOptions($merged);
+        return $merged;
     }
 
     /*

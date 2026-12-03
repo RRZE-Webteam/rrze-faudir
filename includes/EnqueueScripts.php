@@ -129,7 +129,11 @@ class EnqueueScripts {
         wp_enqueue_style('rrze-faudir');
     }
 
-    /** ADMIN: nur auf CPT-Editor & Settings-Seite laden */
+    /**
+     * Load the admin assets and action nonces for the person editor and settings screen.
+     *
+     * @param string $hook Current WordPress admin page hook suffix.
+     */
     public static function enqueue_admin(string $hook): void {
         $screen = function_exists('get_current_screen') ? get_current_screen() : null;
 
@@ -159,6 +163,8 @@ class EnqueueScripts {
         wp_localize_script('rrze-faudir-admin-js', 'rrzeFaudirAjax', [
             'ajax_url'              => admin_url('admin-ajax.php'),
             'api_nonce'             => wp_create_nonce('rrze_faudir_api_nonce'),
+            'clear_cache_nonce'     => wp_create_nonce('rrze_faudir_clear_cache'),
+            'clear_cache_error'     => __('Error clearing cache.', 'rrze-faudir'),
             'confirm_clear_cache'   => __('Are you sure you want to clear the cache?', 'rrze-faudir'),
             'confirm_import'        => __('Are you sure you want to import contacts from FAU person?', 'rrze-faudir'),
             'edit_text'             => __('Edit', 'rrze-faudir'),

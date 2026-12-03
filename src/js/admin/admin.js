@@ -1,13 +1,15 @@
 jQuery(function ($) {
-  // --- Cache leeren ---
+  /** Request a cache clear for the current site after the administrator confirms. */
   $('#clear-cache-button').on('click', function () {
     if (!window.rrzeFaudirAjax) return;
     if (confirm(rrzeFaudirAjax.confirm_clear_cache)) {
       $.post(rrzeFaudirAjax.ajax_url, {
         action: 'rrze_faudir_clear_cache',
-        security: rrzeFaudirAjax.api_nonce
+        security: rrzeFaudirAjax.clear_cache_nonce
       }).done(function (resp) {
-        alert(resp && resp.success ? resp.data : 'Error clearing cache.');
+        alert(resp && resp.success ? resp.data : rrzeFaudirAjax.clear_cache_error);
+      }).fail(function () {
+        alert(rrzeFaudirAjax.clear_cache_error);
       });
     }
   });
