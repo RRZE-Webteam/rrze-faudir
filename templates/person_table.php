@@ -127,14 +127,16 @@ if (empty($persons) && !$this->config->get('show_error_message')) {
                                     );
                                     $value = $some;
                                 }
-                            } elseif (!empty($workplaces) && ($key_lower === 'room')) {
-                                $room = '';
-                                foreach ($workplaces as $w => $wdata) {
-                                    if (!empty($wdata['room'])) {
-                                        $formattedValue = '<span class="texticon room">' . esc_html($wdata['room']) . '</span>';
-                                        $room .= '<span class="value icon"><span class="screen-reader-text">'.__('Room','rrze-faudir').': </span>'.$formattedValue.'</span>';
+                            } elseif ($key_lower === 'room') {
+                                foreach ($workplaces as $workplace) {
+                                    $room = $workplace['room'] ?? '';
+                                    if (!is_scalar($room) || (string) $room === '') {
+                                        continue;
                                     }
-                                }            
+                                    $value .= '<span class="value icon"><span class="screen-reader-text">'
+                                        . esc_html__('Room', 'rrze-faudir') . ': </span><span class="texticon room">'
+                                        . esc_html((string) $room) . '</span></span>';
+                                }
 
                             } elseif ($key_lower === 'email')  {     
                                     $wval = '';           
