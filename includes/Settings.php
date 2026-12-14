@@ -326,13 +326,16 @@ class Settings {
    
     }
 
-    /* -----------------------------
-     * Tab-Definition (zentral)
-     * ----------------------------- */
+    /**
+     * Define the settings navigation and the content associated with each stable URL key.
+     *
+     * @return array<string,array> Tab definitions in display order.
+     */
     private function get_tabs(): array {
         return [
             'general' => [
                 'label' => __('General', 'rrze-faudir'),
+                'icon'  => 'admin-settings',
                 'type'  => 'form',
                 'group' => 'rrze_faudir_general',
                 'pages' => [
@@ -342,31 +345,36 @@ class Settings {
                 'after' => [$this, 'render_orgs_search_tab'],
             ],
             'contacts' => [
-                'label'  => __('Search and create persons', 'rrze-faudir'),
+                'label'  => __('Search people', 'rrze-faudir'),
+                'icon'   => 'search',
                 'type'   => 'custom',
                 'render' => [$this, 'render_contacts_tab'],
             ],
            
             'output' => [
-                'label' => __('Default output fields', 'rrze-faudir'). ' ('.__('Persons', 'rrze-faudir').')',
+                'label' => __('Person display', 'rrze-faudir'),
+                'icon'  => 'groups',
                 'type'  => 'form',
                 'group' => 'rrze_faudir_general',
                 'pages' => ['rrze_faudir_settings_shortcode'],
             ],
             'profile' => [
-                'label' =>  __('Default output fields', 'rrze-faudir'). ' ('.__('Profilpages', 'rrze-faudir').')',
+                'label' => __('Profile page', 'rrze-faudir'),
+                'icon'  => 'id',
                 'type'  => 'form',
                 'group' => 'rrze_faudir_general',
                 'pages' => ['rrze_faudir_settings_profilpage'],
             ],
             'org_output' => [
-                'label' =>  __('Default output fields', 'rrze-faudir'). ' ('.__('Organizations and folders', 'rrze-faudir').')',
+                'label' => __('Organizations and folders', 'rrze-faudir'),
+                'icon'  => 'building',
                 'type'  => 'form',
                 'group' => 'rrze_faudir_general',
                 'pages' => ['rrze_faudir_settings_org_shortcode'],
             ],
             'advanced' => [
-                'label' => __('Advanced Settings', 'rrze-faudir'),
+                'label' => __('Advanced', 'rrze-faudir'),
+                'icon'  => 'admin-tools',
                 'type'  => 'form',
                 'group' => 'rrze_faudir_admin',
                 'pages' => [
@@ -379,9 +387,7 @@ class Settings {
         ];
     }
 
-    /* -----------------------------
-     * Settings-Seite (Tabs + Inhalt)
-     * ----------------------------- */
+    /** Render the selected settings section after filtering tabs by user capability. */
     public function settings_page(): void {
         $tabs   = $this->get_tabs();
         
@@ -414,14 +420,29 @@ class Settings {
         echo '</div></div>';
     }
 
+    /**
+     * Render page links so keyboard and screen reader users can identify the current section.
+     *
+     * @param array<string,array> $tabs   Sections available to the current user.
+     * @param string              $active Key of the section displayed below the navigation.
+     */
     private function render_nav(array $tabs, string $active): void {
-        echo '<h2 class="nav-tab-wrapper">';
-        foreach ($tabs as $key => $tab) {
-            $url   = add_query_arg(['page' => 'rrze-faudir', 'tab' => $key], admin_url('options-general.php'));
-            $class = 'nav-tab' . ($active === $key ? ' nav-tab-active' : '');
-            echo '<a href="' . esc_url($url) . '" class="' . esc_attr($class) . '">' . esc_html($tab['label']) . '</a>';
-        }
-        echo '</h2>';
+        ?>
+        <nav class="faudir-settings-nav" aria-label="<?php esc_attr_e('FAUdir Settings', 'rrze-faudir'); ?>">
+            <ul>
+                <?php foreach ($tabs as $key => $tab) :
+                    $url = add_query_arg(['page' => 'rrze-faudir', 'tab' => $key], admin_url('options-general.php'));
+                    ?>
+                    <li>
+                        <a href="<?php echo esc_url($url); ?>" <?php echo $active === $key ? 'aria-current="page"' : ''; ?>>
+                            <span class="dashicons dashicons-<?php echo esc_attr($tab['icon']); ?>" aria-hidden="true"></span>
+                            <span><?php echo esc_html($tab['label']); ?></span>
+                        </a>
+                    </li>
+                <?php endforeach; ?>
+            </ul>
+        </nav>
+        <?php
     }
 
     private function render_settings_form(string $group, array $pages, ?callable $after = null): void {

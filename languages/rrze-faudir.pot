@@ -1250,6 +1250,18 @@ msgstr ""
 msgid "General"
 msgstr ""
 
+#: includes/Settings.php
+msgid "Person display"
+msgstr ""
+
+#: includes/Settings.php
+msgid "Profile page"
+msgstr ""
+
+#: includes/Settings.php
+msgid "Advanced"
+msgstr ""
+
 #: includes/Settings.php:366
 msgid "Advanced Settings"
 msgstr ""

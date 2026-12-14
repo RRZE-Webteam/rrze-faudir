@@ -119,6 +119,10 @@ msgstr "Entsandte Professoren"
 msgid "Administrative Employee"
 msgstr "Verwaltungsmitarbeitende"
 
+#: includes/Settings.php
+msgid "Advanced"
+msgstr "Erweitert"
+
 #: includes/Settings.php:366
 msgid "Advanced Settings"
 msgstr "Erweiterte Einstellungen"
@@ -1353,6 +1357,10 @@ msgstr ""
 "Personendaten aktualisiert. Kontakte aktualisiert: %1$d, fehlgeschlagen: "
 "%2$d."
 
+#: includes/Settings.php
+msgid "Person display"
+msgstr "Personenanzeige"
+
 #: includes/CPT.php:1302
 msgid "Person not found or API error. Availability failure recorded."
 msgstr ""
@@ -1535,6 +1543,10 @@ msgstr "Professoren"
 #: includes/FaudirUtils.php:810
 msgid "Profile"
 msgstr "Profil"
+
+#: includes/Settings.php
+msgid "Profile page"
+msgstr "Profilseite"
 
 #: includes/Settings.php:204 includes/Settings.php:354
 msgid "Profilpages"
