@@ -837,51 +837,28 @@ class Person {
     }
     
     
-    /*
-     * Get permalink for custom post type
-     */       
-    public function getTargetURL(bool $fallbackfaudir = true): string {       
-        if (empty($this->postid)) {
-            $postid = $this->getPostId();
-        } else {
-            $postid = $this->postid;
+    /**
+     * Resolve the profile link using the current site's canonical link preference.
+     *
+     * @param bool $fallbackfaudir Whether to link to the public directory if no local URL exists.
+     * @return string Profile URL, or an empty string when no link is available.
+     */
+    public function getTargetURL(bool $fallbackfaudir = true): string {
+        if ($this->config === null) {
+            $this->setConfig();
         }
-        $cpt_url = '';
-        if ($postid !== 0) {
-            $cpt_url  =  get_permalink($postid); 
-             
-             
-             // if there is a canonical and the setting wants to use it,
-             // then we set the target to it.
-            $canonical = '';
-            $custom = get_post_meta($postid, 'canonical_url', true);
-            if ($custom && filter_var($custom, FILTER_VALIDATE_URL)) {
-                $canonical = esc_url_raw($custom);
+
+        $postId = $this->postid ?: $this->getPostId();
+        if ($postId > 0) {
+            $url = SeoCompatibility::profileUrl($postId, (bool) $this->config->get('redirect_to_canonicals'));
+            if ($url !== '') {
+                return $url;
             }
-            
-            if (empty($this->config)) {
-                $this->setConfig();
-            }
-            $opt = $this->config->getOptions();   
-            $usecanonical = 0;
-            if (isset($opt['redirect_to_canonicals'])) {
-                $usecanonical = $opt['redirect_to_canonicals'];
-            }      
-            if ($usecanonical && (!empty($canonical))) {
-                $cpt_url = $canonical;
-            }
-           
         }
-        if ((empty($cpt_url)) && ($fallbackfaudir)) {
-            if (empty($this->config)) {
-                $this->setConfig();
-            }
-            $cpt_url = $this->config->get('faudir-url').'public/person/'.$this->identifier;
-        }                
-        return $cpt_url;                       
+
+        return $fallbackfaudir ? $this->config->get('faudir-url') . 'public/person/' . $this->identifier : '';
     }
-    
-    
+
     /*
      * Get Content from custom post
      */

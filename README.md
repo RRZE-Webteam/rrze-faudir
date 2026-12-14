@@ -22,6 +22,16 @@ GNU General Public License (GPL) Version 3
 
 See documenation at https://www.wp.rrze.fau.de
 
+## Einzelprofile und The SEO Framework
+
+FAUdir zeichnet öffentliche Einzelprofile als `ProfilePage` mit einer `Person` aus. Die Bildangaben der Person und der Profilseite verweisen auf das sichtbare Beitragsbild. Suchmaschinen entscheiden selbst, ob sie dieses Bild anzeigen.
+
+Mit The SEO Framework (getestet mit der kostenlosen Version 5.2.3) hat die dort für das Profil eingetragene Canonical-URL Vorrang. Sonst verwendet FAUdir die eigene Canonical-URL und lässt bei leerem Feld die automatisch erzeugte Adresse stehen. Das gilt für den Canonical-Link, `og:url` und die Seitenadresse im `WebPage`-Eintrag. The SEO Framework steuert weiterhin die Indexierung und entscheidet, welche Tags ausgegeben werden.
+
+Für Karten, Listen und den Filter `rrze_faudir_get_target_url` gilt diese Reihenfolge nur bei aktivierter Option `redirect_to_canonicals`. Andernfalls verlinken sie zum lokalen WordPress-Profil, sofern vorhanden.
+
+Ein in The SEO Framework ausgewähltes Social-Bild bleibt für die Linkvorschau erhalten. Bei der automatischen Auswahl berücksichtigt das Plugin das sichtbare Profilbild und anschließend seine üblichen Ersatzbilder. Ist der FAUdir-Datensatz nicht verfügbar, entfallen Beitragsbild und Inhalt als automatische Bildquellen.
+
 ## Feedback
 
 * https://github.com/RRZE-Webteam/rrze-faudir/issues
@@ -37,7 +47,7 @@ To get data from the plugin to use in other plugins or themes, the following fil
    Example usage:
     
    ```php
-   $url = apply_filters('rrze_faudir_get_target_url', [], $identifier);
+   $url = apply_filters('rrze_faudir_get_target_url', '', $identifier);
    ```
 
     To add own overwrites:

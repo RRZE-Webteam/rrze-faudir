@@ -82,7 +82,7 @@ class Config {
         'jobtitle_format'   => '#functionlabel#',
         'person_taxonomy'   => 'custom_taxonomy',
             // TODO: Change to a non generic name!
-        'person_post_type'  => 'custom_person',
+        'person_post_type'  => Constants::PERSON_POST_TYPE,
             // TODO: Change to a non generic name!
         'fau-person_post_type'  => 'person',
             // Post Type von FAU Person, hierin wird geschaut zum importieren

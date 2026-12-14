@@ -38,7 +38,7 @@ final class OutputCache {
     }
 
     /**
-     * Group equivalent shortcode requests in the current site's active generation.
+     * Keep rendered links separate when The SEO Framework is activated or deactivated.
      *
      * @param array $attributes Resolved display fields, language and selection.
      * @return string WordPress transient key.
@@ -46,7 +46,7 @@ final class OutputCache {
     public static function key(array $attributes): string {
         ksort($attributes);
         return Constants::TRANSIENT_PREFIX_SHORTCODE . md5(wp_json_encode([
-            get_option(self::GENERATION, ''), $attributes,
+            get_option(self::GENERATION, ''), SeoCompatibility::isSupported(), $attributes,
         ]));
     }
 
@@ -56,14 +56,17 @@ final class OutputCache {
     }
 
     /**
-     * Ignore editorial locks, cron timestamps and other metadata unrelated to the output.
+     * Invalidate embedded output when profile, SEO or featured image metadata changes.
      *
      * @param int|array $metaIds Changed metadata row ID or deleted row IDs.
      * @param int $postId Object whose metadata changed.
      * @param string $key Metadata key.
      */
     public function metadataChanged($metaIds, int $postId, string $key): void {
-        if (in_array($key, ['person_id', 'displayed_contacts', 'canonical_url', '_thumbnail_id'], true)
+        if (in_array($key, [
+            'person_id', 'displayed_contacts', 'canonical_url', '_thumbnail_id',
+            '_genesis_canonical_uri', '_social_image_url', '_social_image_id',
+        ], true)
             && get_post_type($postId) === $this->config->get('person_post_type')) {
             self::invalidate();
         } elseif (in_array($key, ['_wp_attachment_image_alt', '_wp_attachment_metadata', '_wp_attached_file', 'caption'], true)) {

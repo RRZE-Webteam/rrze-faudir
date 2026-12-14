@@ -2,6 +2,7 @@
 // Template file for RRZE FAUDIR
 use RRZE\FAUdir\Config;
 use RRZE\FAUdir\Shortcode;
+use RRZE\FAUdir\SeoCompatibility;
 use RRZE\FAUdir\EnqueueScripts;
 
 if (!defined('ABSPATH')) {
@@ -10,6 +11,9 @@ if (!defined('ABSPATH')) {
 
 EnqueueScripts::enqueue_frontend_on_demand();
 
+// TSF needs to know which profile fields are visible before it generates the head.
+$shortcode = new Shortcode(new Config());
+$preparedProfile = SeoCompatibility::prepareProfile($shortcode);
 get_header();
 
 ?>
@@ -32,8 +36,9 @@ get_header();
                     <?php
                     if (post_password_required($parent_id)) {
                         echo get_the_password_form($parent_id);
+                    } elseif ($preparedProfile !== null && $parent_id === get_queried_object_id()) {
+                        echo $shortcode->renderPreparedPersonPage($preparedProfile);
                     } else {
-                        $shortcode = new Shortcode(new Config());
                         echo $shortcode->renderPersonPage($person_id);
                     }
                     ?>

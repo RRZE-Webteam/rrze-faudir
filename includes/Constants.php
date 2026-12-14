@@ -12,6 +12,9 @@ defined('ABSPATH') || exit;
  */
 final class Constants {
 
+    /** WordPress post type used by local FAUdir profiles. */
+    public const PERSON_POST_TYPE = 'custom_person';
+
     /**
      * Default API Base URL
      */

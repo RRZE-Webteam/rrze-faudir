@@ -24,6 +24,11 @@ class CPT {
     protected int $history_max_entries = 50;
 
     
+    /**
+     * Register profile management, template and canonical URL hooks.
+     *
+     * @param Config $config Site configuration.
+     */
     public function __construct(Config $config) {
         $this->config = $config;
 
@@ -96,7 +101,6 @@ class CPT {
         // Set Canonical URL for misc. SEO Plugins 
         add_filter('wpseo_canonical',                     [$this, 'maybe_override_canonical_for_seo']);
         add_filter('rank_math/frontend/canonical',        [$this, 'maybe_override_canonical_for_seo']);
-        add_filter('the_seo_framework_rel_canonical',     [$this, 'maybe_override_canonical_for_seo']);
         
         
 
@@ -1003,30 +1007,27 @@ class CPT {
         return '';
     }
     
-    /* 
-     * Set new canoncial URL for WordPress Header
+    /**
+     * Apply the preferred canonical only to the queried public profile.
+     *
+     * @param string|false $canonical Existing canonical or disabled output.
+     * @param \WP_Post|null $post Post supplied by WordPress.
+     * @return string|false Preferred URL or the original filter value.
      */
     public function maybe_override_canonical($canonical, $post = null) {
-        $post_type = $this->config->get('person_post_type');
-        if (!is_singular($post_type)) {
+        $postId = SeoCompatibility::publicProfileId();
+        if (!$postId || ($post instanceof \WP_Post && $post->ID !== $postId)) {
             return $canonical;
         }
 
-        $post_id = ($post instanceof \WP_Post) ? $post->ID : get_queried_object_id();
-        if (!$post_id) {
-            return $canonical;
-        }
-
-        $custom = get_post_meta($post_id, 'canonical_url', true);
-        if ($custom && filter_var($custom, FILTER_VALIDATE_URL)) {
-            return esc_url_raw($custom);
-        }
-
-        return $canonical;
+        return SeoCompatibility::customCanonical($postId) ?: $canonical;
     }
     
-    /*
-     * Overwrite Canonical for misc. SEO plugins
+    /**
+     * Apply the same profile URL to the existing Yoast and Rank Math integrations.
+     *
+     * @param string|false $canonical Existing canonical or disabled output.
+     * @return string|false Filtered canonical.
      */
     public function maybe_override_canonical_for_seo($canonical) {
         return $this->maybe_override_canonical($canonical, get_post());

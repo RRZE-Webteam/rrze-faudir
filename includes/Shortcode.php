@@ -243,16 +243,27 @@ class Shortcode {
      * @return string Person markup or the configured empty-result response.
      */
     public function createPersonOutput(array $atts, array $show_fields, bool $standalone = false): string {
-        $args = $this->normalizePersonArgs($atts);
-        $args = $this->applyRoleFallback($args);
-            
-        // do_action( 'rrze.log.info',"FAUdir\Shortcode (createPersonOutput): Args",$args);
+        $data = $this->preparePersonOutput($atts, $show_fields, $standalone);
+        $template = ($atts['display'] ?? 'person') . '_' . ($atts['format'] ?? '');
+        return $this->renderPersonOutput($template, $data);
+    }
+
+    /**
+     * Resolve template data once, including failures, before rendering any nested content.
+     *
+     * @param array $atts Person selection and format.
+     * @param string[] $showFields Resolved display fields.
+     * @param bool $standalone Whether this request is for the single profile template.
+     * @return array Template variables, or an empty array when the selection is empty.
+     */
+    private function preparePersonOutput(array $atts, array $showFields, bool $standalone): array {
+        $args = $this->applyRoleFallback($this->normalizePersonArgs($atts));
         $persons = $this->fetchPersonsForPersonDisplay($args);
         if ($persons) {
             $persons = $this->applyPostFetchFilters($persons, $args);
         }
         if (!$persons) {
-            return $this->createErrorOut(__('No people could be found for display using the specified parameters.', 'rrze-faudir'), 'createPersonOutput');
+            return [];
         }
 
         $persons = self::sortPersons(
@@ -262,23 +273,31 @@ class Shortcode {
             $args['order_option']
         );
 
-        $template_dir = plugin()->getPath() . 'templates/';
-        $template = new Template($this->config, $template_dir);
-
-        $format_displayname = wp_strip_all_tags($args['format_displayname']);
-        $templatefile = $args['display'] . '_' . $args['format'];
-        
-                     
-        return $template->render($templatefile, [
-            'show_fields' => $show_fields,
-            'format_displayname' => $format_displayname,
+        return [
+            'show_fields' => $showFields,
+            'format_displayname' => wp_strip_all_tags($args['format_displayname']),
             'persons' => $persons,
             'profile_post_id' => $standalone ? $this->publicProfileId($persons) : 0,
             'url' => $args['url'],
-            'role' => $args['role']
-        ]);
+            'role' => $args['role'],
+        ];
     }
-    
+
+    /**
+     * Render a prepared selection at the normal point in the WordPress loop.
+     *
+     * @param string $templateFile Template name without extension.
+     * @param array $data Template variables returned by preparePersonOutput().
+     * @return string Rendered markup or the configured empty-result response.
+     */
+    private function renderPersonOutput(string $templateFile, array $data): string {
+        if (!$data) {
+            return $this->createErrorOut(__('No people could be found for display using the specified parameters.', 'rrze-faudir'), 'createPersonOutput');
+        }
+        $template = new Template($this->config, plugin()->getPath() . 'templates/');
+        return $template->render($templateFile, $data);
+    }
+
     /*
      * Checke Input
      */
@@ -410,6 +429,17 @@ class Shortcode {
      * @return string Profile HTML with nested content resolved.
      */
     public function renderPersonPage(string $personId, array $showFields = []): string {
+        return $this->renderPreparedPersonPage($this->preparePersonPage($personId, $showFields));
+    }
+
+    /**
+     * Prepare the same directory record and fields for the head and the page body.
+     *
+     * @param string $personId Directory identifier stored on the profile.
+     * @param string[] $showFields Requested profile fields, or the site defaults.
+     * @return array Profile template variables, including the verified local ID when available.
+     */
+    public function preparePersonPage(string $personId, array $showFields = []): array {
         $atts = [
             'display' => 'person',
             'format' => 'page',
@@ -417,7 +447,17 @@ class Shortcode {
             'show' => implode(', ', $showFields),
         ];
         $fields = $this->resolve_visible_fields_with_format($atts);
-        return $this->expandContent($this->createPersonOutput($atts, $fields, true));
+        return $this->preparePersonOutput($atts, $fields, true);
+    }
+
+    /**
+     * Expand nested blocks and shortcodes only after the WordPress loop has started.
+     *
+     * @param array $data Profile template variables returned by preparePersonPage().
+     * @return string Rendered profile HTML.
+     */
+    public function renderPreparedPersonPage(array $data): string {
+        return $this->expandContent($this->renderPersonOutput('person_page', $data));
     }
 
     /**
@@ -427,18 +467,14 @@ class Shortcode {
      * @return int Queried WordPress post ID, or zero when page markup is inappropriate.
      */
     private function publicProfileId(array $persons): int {
-        if (count($persons) !== 1 || is_preview() || !is_singular($this->config->get('person_post_type'))) {
-            return 0;
-        }
-
-        $post = get_queried_object();
-        if (!$post instanceof \WP_Post || $post->post_status !== 'publish' || $post->post_password !== '') {
+        $postId = SeoCompatibility::publicProfileId();
+        if (!$postId || count($persons) !== 1) {
             return 0;
         }
 
         $person = reset($persons);
-        $identifier = FaudirUtils::sanitizePersonId((string) get_post_meta($post->ID, 'person_id', true));
-        return $identifier !== null && $identifier === strtolower(trim($person['identifier'] ?? '')) ? $post->ID : 0;
+        $identifier = FaudirUtils::sanitizePersonId((string) get_post_meta($postId, 'person_id', true));
+        return $identifier !== null && $identifier === strtolower(trim($person['identifier'] ?? '')) ? $postId : 0;
     }
 
     /**

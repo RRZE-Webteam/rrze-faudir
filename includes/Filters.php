@@ -36,8 +36,11 @@ class Filters {
    
 
     /**
-     * Filter: Liefert die Ziel-URL zu einer Person per Identifier.
-     * 1) Lokaler CPT (ggf. Canonical-URL) → 2) Person::getTargetURL() → 3) ''.
+     * Resolve a local profile link before looking up the person in the public directory.
+     *
+     * @param string $url Previous filter value to retain when no target is found.
+     * @param string $identifier FAUdir person identifier.
+     * @return string Resolved profile URL or the previous filter value.
      */
     public static function filter_get_target_url(string $url, string $identifier): string {
         $identifier = trim($identifier);
@@ -49,7 +52,6 @@ class Filters {
             $config    = new Config();
             $post_type = (string) $config->get('person_post_type');
 
-            // 1) Lokaler CPT
             $posts = get_posts([
                 'post_type'         => $post_type,
                 'meta_key'          => 'person_id',
@@ -63,41 +65,17 @@ class Filters {
             ]);
 
             if (!empty($posts)) {
-                $post_id = (int) $posts[0];
-
-                // Option: Canonical statt Permalink?
-                $useCanonical = !empty($config->get('redirect_to_canonicals'));
-                if ($useCanonical) {
-                    $canon = (string) get_post_meta($post_id, '_rrze_faudir_canonical_url', true);
-                    if ($canon && filter_var($canon, FILTER_VALIDATE_URL)) {
-                        return $canon;
-                    }
-                }
-
-                $permalink = get_permalink($post_id);
-                if (is_string($permalink) && $permalink !== '') {
-                    return $permalink;
+                $profileUrl = SeoCompatibility::profileUrl((int) $posts[0], (bool) $config->get('redirect_to_canonicals'));
+                if ($profileUrl !== '') {
+                    return $profileUrl;
                 }
             }
 
-            // 2) Person via API holen und Person::getTargetURL() nutzen
-            if (class_exists('\RRZE\FAUdir\Person')) {
-                $api = new API($config);
-                $res = $api->getPersons(1, 0, ['identifier' => $identifier]);
-
-                if (is_array($res) && !empty($res['data'][0])) {
-                    $personArr = $res['data'][0];
-                    $person    = new \RRZE\FAUdir\Person($personArr);
-                    if (method_exists($person, 'setConfig')) {
-                        $person->setConfig($config);
-                    }
-                    if (method_exists($person, 'getTargetURL')) {
-                        $computed = (string) $person->getTargetURL();
-                        if ($computed !== '') {
-                            return $computed;
-                        }
-                    }
-                }
+            $response = (new API($config))->getPersons(1, 0, ['identifier' => $identifier]);
+            if (!empty($response['data'][0])) {
+                $person = new Person($response['data'][0]);
+                $person->setConfig($config);
+                return $person->getTargetURL() ?: $url;
             }
         } catch (\Throwable $e) {
             do_action('rrze.log.error', 'FAUdir Filters (filter_get_target_url) error: ' . $e->getMessage());
