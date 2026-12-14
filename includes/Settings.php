@@ -472,65 +472,64 @@ class Settings {
 
     
     
-    /* -----------------------------
-     * Custom-Tab: Kontakte suchen
-     * ----------------------------- */
+    /**
+     * Render the person search and keep its visibility guidance outside the AJAX results.
+     */
     public function render_contacts_tab(): void {
+        $fields = [
+            'given-name'  => __('Given Name', 'rrze-faudir'),
+            'family-name' => __('Family Name', 'rrze-faudir'),
+            'email'       => __('Email', 'rrze-faudir'),
+            'person-id'   => __('FAUdir ID', 'rrze-faudir'),
+        ];
         ?>
-        <form id="search-person-form" method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
-            <input type="hidden" name="action" value="rrze_faudir_search_person">
-            <?php wp_nonce_field('rrze_faudir_search_person', 'rrze_faudir_search_nonce'); ?>
-
-            <table class="form-table"><tbody>
-                <tr>
-                    <td colspan="2">
-                        <p class="description">
-                            <?php echo esc_html__('Please enter at least one search term. If more than one parameter is entered, the search results must contain all values (AND search).', 'rrze-faudir'); ?>
-                            <br>
-                            <?php echo esc_html__('After a successful search, a person can be taken over for further processing.', 'rrze-faudir'); ?>                            
-                        </p>
-                        
-                        <div class="notice notice-info inline">
-                            <p><strong><?php echo esc_html__('Notice', 'rrze-faudir'); ?>:</strong>
-                            <?php echo esc_html__('Please note that only people whose FAUdir entries are public can be found.', 'rrze-faudir'); ?>
-                            </p>
+        <div class="faudir-person-search">
+            <form id="search-person-form" method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
+                <input type="hidden" name="action" value="rrze_faudir_search_person">
+                <?php wp_nonce_field('rrze_faudir_search_person', 'rrze_faudir_search_nonce'); ?>
+                <fieldset aria-describedby="faudir-search-visibility faudir-search-help">
+                    <legend class="screen-reader-text"><?php esc_html_e('Search Terms', 'rrze-faudir'); ?></legend>
+                    <div class="faudir-person-search__notice" id="faudir-search-visibility">
+                        <span class="dashicons dashicons-visibility" aria-hidden="true"></span>
+                        <div>
+                            <strong><?php esc_html_e('The search only finds people with a public FAUdir entry.', 'rrze-faudir'); ?></strong>
+                            <p><?php esc_html_e('People whose entries are only visible after signing in will not appear here.', 'rrze-faudir'); ?></p>
                         </div>
-                    </td>
-                </tr>
-                <tr>
-                    <th scope="row"><label for="person-id"><?php echo esc_html__('Search Terms', 'rrze-faudir'); ?></label></th>
-                    <td>
-                        <fieldset>
-                            <p>
-                                <label for="person-id"><?php echo esc_html__('API-Person-Identifier', 'rrze-faudir'); ?>:</label><br>
-                                <input type="text" id="person-id" name="person-id" class="regular-text" />
-                            </p><br>
-                            <p>
-                                <label for="given-name"><?php echo esc_html__('Given Name', 'rrze-faudir'); ?>:</label><br>
-                                <input type="text" id="given-name" name="given-name" class="regular-text" />
-                            </p><br>
-                            <p>
-                                <label for="family-name"><?php echo esc_html__('Family Name', 'rrze-faudir'); ?>:</label><br>
-                                <input type="text" id="family-name" name="family-name" class="regular-text" />
-                            </p><br>
-                            <p>
-                                <label for="email"><?php echo esc_html__('Email', 'rrze-faudir'); ?>:</label><br>
-                                <input type="text" id="email" name="email" class="regular-text" />
-                            </p>
-                        </fieldset>
-                    </td>
-                </tr>
-            </tbody></table>
-
-            <button type="submit" class="button button-primary" disabled><?php echo esc_html__('Search', 'rrze-faudir'); ?></button>
-        </form>
-
-        <div id="contacts-list">
-            <?php
-            if (isset($_GET['search_results'])) {
-                echo wp_kses_post(urldecode($_GET['search_results']));
-            }
-            ?>
+                    </div>
+                    <div class="faudir-person-search__fields">
+                        <?php foreach ($fields as $id => $label) : ?>
+                            <div>
+                                <label for="<?php echo esc_attr($id); ?>"><?php echo esc_html($label); ?></label>
+                                <input type="text" class="regular-text" id="<?php echo esc_attr($id); ?>"
+                                    name="<?php echo esc_attr($id); ?>" <?php if ($id === 'email') echo 'inputmode="email"'; ?>>
+                                <?php if ($id === 'given-name' || $id === 'family-name') : ?>
+                                    <p class="faudir-person-search__validation" id="<?php echo esc_attr($id); ?>-error" hidden>
+                                        <?php esc_html_e('Enter at least two characters.', 'rrze-faudir'); ?>
+                                    </p>
+                                <?php endif; ?>
+                            </div>
+                        <?php endforeach; ?>
+                    </div>
+                    <p class="description" id="faudir-search-help">
+                        <?php esc_html_e('One field is enough. If you fill in several fields, all criteria must match.', 'rrze-faudir'); ?>
+                    </p>
+                    <div class="faudir-person-search__actions">
+                        <button type="submit" class="button button-primary" disabled>
+                            <span class="dashicons dashicons-search" aria-hidden="true"></span>
+                            <?php esc_html_e('Search people', 'rrze-faudir'); ?>
+                        </button>
+                        <span class="spinner" aria-hidden="true"></span>
+                    </div>
+                </fieldset>
+            </form>
+            <div class="faudir-person-search__status" role="status" aria-atomic="true"></div>
+            <div id="contacts-list">
+                <?php
+                if (isset($_GET['search_results'])) {
+                    echo wp_kses_post(urldecode(wp_unslash($_GET['search_results'])));
+                }
+                ?>
+            </div>
         </div>
         <?php
     }
@@ -985,7 +984,7 @@ class Settings {
     
     
     /**
-     * Return matching people and the actions available to the current editor.
+     * Return the search result markup, keeping failed requests distinct from valid empty lists.
      */
     public function search_person_ajax(): void {
         check_ajax_referer('rrze_faudir_api_nonce', 'security');
@@ -993,102 +992,183 @@ class Settings {
             wp_send_json_error(__('Insufficient permissions.', 'rrze-faudir'), 403);
         }
 
-        $personId           = isset($_POST['person_id'])   ? sanitize_text_field($_POST['person_id'])   : '';
-        $givenName          = isset($_POST['given_name'])  ? rawurlencode(sanitize_text_field($_POST['given_name']))  : '';
-        $familyName         = isset($_POST['family_name']) ? rawurlencode(sanitize_text_field($_POST['family_name'])) : '';
-        $email              = isset($_POST['email'])       ? sanitize_email($_POST['email'])            : '';
-        $includeDefaultOrg  = isset($_POST['include_default_org']) && $_POST['include_default_org'] === '1';
-
-        $defaultOrg         = $this->config->get('default_organization');
-        $defaultOrgIds      = $defaultOrg ? $defaultOrg['ids'] : [];
+        $personId = sanitize_text_field(wp_unslash($_POST['person_id'] ?? ''));
+        $givenName = sanitize_text_field(wp_unslash($_POST['given_name'] ?? ''));
+        $familyName = sanitize_text_field(wp_unslash($_POST['family_name'] ?? ''));
+        $emailInput = sanitize_text_field(wp_unslash($_POST['email'] ?? ''));
+        $email = sanitize_email($emailInput);
+        if ($emailInput !== '' && $email === '') {
+            wp_send_json_error(__('Please enter a valid email address.', 'rrze-faudir'));
+        }
+        if ($personId === '' && $givenName === '' && $familyName === '' && $email === '') {
+            wp_send_json_error(__('Please enter at least one search term.', 'rrze-faudir'));
+        }
+        if (mb_strlen($givenName, 'UTF-8') === 1 || mb_strlen($familyName, 'UTF-8') === 1) {
+            wp_send_json_error(__('Enter at least two characters.', 'rrze-faudir'));
+        }
 
         $queryParts = [];
-        if (!empty($personId))   { $queryParts[] = 'identifier=' . $personId; }
-        if (!empty($givenName))  { $queryParts[] = 'givenName[ireg]=' . $givenName; }
-        if (!empty($familyName)) { $queryParts[] = 'familyName[ireg]=' . $familyName; }
-
-        // $config = new Config();
-        $post_type = $this->config->get('person_post_type');
-        $api    = new API($this->config);
-
-        if (!empty($email)) {
-            $response = $api->getContacts(1, 0, ['lq' => 'workplaces.mails[ireg]=' . $email]);
-            if (empty($response['data'])) {
-                $queryParts[] = 'email[ireg]=' . $email;
-            } else {
-                $personId = $response['data'][0]['person']['identifier'];
-                $queryParts[] = 'identifier=' . $personId;
-            }
+        if ($personId !== '') {
+            $queryParts[] = 'identifier=' . $personId;
         }
-        if ($includeDefaultOrg && !empty($defaultOrgIds)) {
+        if ($givenName !== '') {
+            $queryParts[] = 'givenName[ireg]=' . rawurlencode($givenName);
+        }
+        if ($familyName !== '') {
+            $queryParts[] = 'familyName[ireg]=' . rawurlencode($familyName);
+        }
+
+        $api = new API($this->config);
+        $workplaceFailed = false;
+        if ($email !== '') {
+            $workplaces = $api->getContacts(1, 0, ['lq' => 'workplaces.mails[ireg]=' . $email]);
+            $workplaceId = $workplaces['data'][0]['person']['identifier'] ?? null;
+            $workplaceFailed = !$this->is_search_list($workplaces)
+                || ($workplaces['data'] && (!is_string($workplaceId) || $workplaceId === ''));
+
+            // A direct match is still useful if the workplace lookup was unavailable.
+            $queryParts[] = !$workplaceFailed && $workplaceId
+                ? 'identifier=' . $workplaceId
+                : 'email[ireg]=' . $email;
+        }
+
+        $includeDefaultOrg = ($_POST['include_default_org'] ?? '') === '1';
+        $defaultOrgIds = $this->config->get('default_organization')['ids'] ?? [];
+        if ($includeDefaultOrg && $defaultOrgIds) {
             $queryParts[] = 'contacts.organization.identifier[reg]=^(' . implode('|', $defaultOrgIds) . ')$';
         }
 
-        $params   = ['lq' => implode('&', $queryParts)];
-        $response = $api->getPersons(60, 0, $params);
+        $response = $api->getPersons(60, 0, ['lq' => implode('&', $queryParts)]);
+        $error = __('The FAUdir search failed. Please try again later.', 'rrze-faudir');
+        if (!$this->is_search_list($response) || ($workplaceFailed && !$response['data'])) {
+            wp_send_json_error($error);
+        }
 
-        foreach ($response['data'] ?? [] as $key => $person) {
-            $response['data'][$key]['contacts'] = FaudirUtils::filterContactsByCriteria(
-                $person['contacts'],
-                $includeDefaultOrg,
-                $defaultOrgIds,
-                $email
+        $people = $response['data'];
+        foreach ($people as $key => $person) {
+            $names = FaudirUtils::normalizeScalarOrArrayToList([$person['givenName'] ?? '', $person['familyName'] ?? '']);
+            if (!is_string($person['identifier'] ?? null) || trim($person['identifier']) === ''
+                || !$names || !is_array($person['contacts'] ?? [])) {
+                wp_send_json_error($error);
+            }
+            $title = is_string($person['personalTitle'] ?? null) ? trim($person['personalTitle']) : '';
+            $people[$key]['name'] = trim($title . ' ' . implode(' ', $names));
+            $people[$key]['identifier'] = trim($person['identifier']);
+            $people[$key]['contacts'] = FaudirUtils::filterContactsByCriteria(
+                $person['contacts'] ?? [], $includeDefaultOrg, $defaultOrgIds, $email
             );
         }
 
-        if (is_string($response)) {
-            /* translators: 1: String for Error Message. */
-            wp_send_json_error(sprintf(__('Error: %s', 'rrze-faudir'), $response));
-            return;
-        }
-
-        $contacts = $response['data'] ?? [];
-        if (!empty($contacts)) {
-            $output = '<div class="contacts-wrapper">';
-            $can_publish = $this->cpt->can_publish_new_person();
-            foreach ($contacts as $contact) {
-                $personalTitle = isset($contact['personalTitle']) ? $contact['personalTitle'] . ' ' : '';
-                $name = esc_html($personalTitle . $contact['givenName'] . ' ' . $contact['familyName']);
-                $identifier = esc_html($contact['identifier']);
-
-                $output .= '<div class="contact-card">';
-                $output .= "<h2 class='contact-name'>{$name}</h2>";
-                $output .= "<div class='contact-details'>";
-                $output .= "<p><strong>API-Person-Identifier:</strong> {$identifier}</p>";
-
-                if (!empty($contact['email'])) {
-                    $output .= "<p><strong>Email:</strong> " . esc_html($contact['email']) . "</p>";
-                }
-                if (!empty($contact['contacts'])) {
-                    foreach ($contact['contacts'] as $contactDetail) {
-                        $orgName = esc_html($contactDetail['organization']['name']);
-                        $functionLabel = esc_html($contactDetail['functionLabel']['en']);
-                        $output .= "<p><strong>" . __('Organization', 'rrze-faudir') . ":</strong> {$orgName} ({$functionLabel})</p>";
-                    }
-                }
-                $output .= "</div>";
-
-                $existing_post = get_posts([
-                    'post_type'      => $post_type,
-                    'meta_key'       => 'person_id',
-                    'meta_value'     => $identifier,
-                    'posts_per_page' => 1
-                ]);
-
-                if (!empty($existing_post)) {
-                    $edit_link = get_edit_post_link($existing_post[0]->ID);
-                    $output .= "<a href='" . esc_url($edit_link) . "' class='edit-person button'><span class='dashicons dashicons-edit'></span> " . esc_html__('Edit', 'rrze-faudir') . "</a>";
-                } elseif ($can_publish) {
-                    $output .= "<button class='add-person button' data-name='" . esc_attr($name) . "' data-id='" . esc_attr($identifier) . "' data-include-default-org='" . ($includeDefaultOrg ? '1' : '0') . "'><span class='dashicons dashicons-plus'></span> ". esc_html__('Add', 'rrze-faudir') . "</button>";
-                }
-
-                $output .= '</div>';
-            }
-            $output .= '</div>';
-            wp_send_json_success($output);
+        ob_start();
+        if ($people) {
+            $this->render_person_cards($people, $includeDefaultOrg);
         } else {
-            wp_send_json_error(__('No contacts found. Please verify the IdM-Kennung or names provided.', 'rrze-faudir'));
+            $this->render_empty_person_search();
         }
+        wp_send_json_success(ob_get_clean());
+    }
+
+    /**
+     * Check both directory endpoints for a list without a reported API error.
+     *
+     * @param array|null $response Decoded directory response or null on transport failure.
+     * @return bool Whether the list can be used to determine if there are matches.
+     */
+    private function is_search_list(?array $response): bool {
+        return is_array($response['data'] ?? null) && array_is_list($response['data'])
+            && empty($response['error']) && empty($response['errors']) && ($response['success'] ?? true) !== false;
+    }
+
+    /**
+     * Offer search tips and the public directory without passing on any search terms.
+     */
+    private function render_empty_person_search(): void {
+        $portal = trailingslashit($this->config->get('faudir-url')) . 'public';
+        ?>
+        <div class="faudir-person-search__empty">
+            <h2><?php esc_html_e('No people found', 'rrze-faudir'); ?></h2>
+            <p><?php esc_html_e('Check the spelling or try using fewer search fields.', 'rrze-faudir'); ?></p>
+            <p><?php esc_html_e('Only people with a public FAUdir entry can be found here.', 'rrze-faudir'); ?></p>
+            <a href="<?php echo esc_url($portal); ?>" target="_blank" rel="noopener noreferrer">
+                <?php esc_html_e('Check in FAUdir', 'rrze-faudir'); ?>
+                <span class="dashicons dashicons-external" aria-hidden="true"></span>
+                <span class="screen-reader-text"><?php esc_html_e('(opens in a new tab)', 'rrze-faudir'); ?></span>
+            </a>
+        </div>
+        <?php
+    }
+
+    /**
+     * Render matches and only the publication or editing actions available to the current user.
+     *
+     * @param array[] $people Directory records with their filtered contacts.
+     * @param bool $includeDefaultOrg Whether the search was restricted to the default organization.
+     */
+    private function render_person_cards(array $people, bool $includeDefaultOrg): void {
+        $canPublish = $this->cpt->can_publish_new_person();
+        $language = substr(determine_locale(), 0, 2);
+        $posts = get_posts([
+            'post_type' => $this->config->get('person_post_type'),
+            'meta_key' => 'person_id',
+            'meta_value' => array_map('strtolower', array_column($people, 'identifier')),
+            'meta_compare' => 'IN',
+            'posts_per_page' => -1,
+            'update_post_term_cache' => false,
+        ]);
+        $existing = [];
+        foreach ($posts as $post) {
+            $existing[strtolower(trim(get_post_meta($post->ID, 'person_id', true)))] ??= $post;
+        }
+        ?>
+        <div class="contacts-wrapper">
+            <?php foreach ($people as $person) :
+                $name = $person['name'];
+                $emails = FaudirUtils::normalizeScalarOrArrayToList($person['email'] ?? null);
+                $identifier = $person['identifier'];
+                $post = $existing[strtolower($identifier)] ?? null;
+                $editLink = $post ? get_edit_post_link($post, 'raw') : null;
+                ?>
+                <article class="contact-card">
+                    <h3 class="contact-name"><?php echo esc_html($name); ?></h3>
+                    <div class="contact-details">
+                        <p><strong><?php esc_html_e('FAUdir ID', 'rrze-faudir'); ?></strong> <?php echo esc_html($identifier); ?></p>
+                        <?php if ($emails) : ?>
+                            <p><strong><?php esc_html_e('Email', 'rrze-faudir'); ?></strong> <?php echo esc_html(implode(', ', $emails)); ?></p>
+                        <?php endif; ?>
+                        <?php foreach ($person['contacts'] as $contact) :
+                            $org = $contact['organization']['name'] ?? '';
+                            $labels = $contact['functionLabel'] ?? [];
+                            $role = $labels[$language] ?? $labels['en'] ?? $labels['de'] ?? '';
+                            if ($org === '' && $role === '') {
+                                continue;
+                            }
+                            ?>
+                            <p><strong><?php esc_html_e('Organization', 'rrze-faudir'); ?></strong>
+                                <?php echo esc_html($org && $role ? "$org ($role)" : ($org ?: $role)); ?>
+                            </p>
+                        <?php endforeach; ?>
+                    </div>
+                    <?php if ($editLink || (!$post && $canPublish)) : ?>
+                        <div class="contact-actions">
+                            <?php if ($editLink) : ?>
+                                <a class="edit-person button" href="<?php echo esc_url($editLink); ?>">
+                                    <span class="dashicons dashicons-edit" aria-hidden="true"></span>
+                                    <?php esc_html_e('Edit', 'rrze-faudir'); ?>
+                                </a>
+                            <?php else : ?>
+                                <button type="button" class="add-person button" data-name="<?php echo esc_attr($name); ?>"
+                                    data-id="<?php echo esc_attr($identifier); ?>" data-include-default-org="<?php echo (int) $includeDefaultOrg; ?>">
+                                    <span class="dashicons dashicons-plus" aria-hidden="true"></span>
+                                    <?php esc_html_e('Create and publish', 'rrze-faudir'); ?>
+                                </button>
+                                <p class="faudir-person-search__validation" role="alert"></p>
+                            <?php endif; ?>
+                        </div>
+                    <?php endif; ?>
+                </article>
+            <?php endforeach; ?>
+        </div>
+        <?php
     }
 
     public function search_org_callback(): void {

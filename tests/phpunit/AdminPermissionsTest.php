@@ -1,6 +1,9 @@
 <?php
 
 use RRZE\FAUdir\Config;
+use RRZE\FAUdir\Constants;
+use RRZE\FAUdir\CPT;
+use RRZE\FAUdir\Settings;
 
 /** Exercise FAUdir admin actions through the WordPress AJAX and Settings API hooks. */
 final class AdminPermissionsTest extends WP_Ajax_UnitTestCase {
@@ -80,6 +83,181 @@ final class AdminPermissionsTest extends WP_Ajax_UnitTestCase {
             'author' => ['author', true, true],
             'administrator' => ['administrator', true, true],
         ];
+    }
+
+    /**
+     * Run a search and check which directory endpoints were actually queried.
+     *
+     * @param array $fields Search criteria sent by the form.
+     * @param array<string,array|WP_Error> $fixtures Expected endpoints and HTTP responses in request order.
+     * @return array Decoded AJAX envelope.
+     */
+    private function search(array $fields, array $fixtures): array {
+        $this->_setRole('author');
+        (new Config())->setOption('api_key', 'fixture');
+        $requests = [];
+        /**
+         * Supply local responses only for FAUdir calls.
+         *
+         * @param mixed $previous Existing filter result.
+         * @param array $args Request options.
+         * @param string $url Requested URL.
+         * @return mixed The selected fixture or the previous HTTP result.
+         */
+        $respond = static function ($previous, array $args, string $url) use ($fixtures, &$requests) {
+            if (!str_starts_with($url, Constants::API_BASE_URL)) {
+                return $previous;
+            }
+            $endpoint = basename(wp_parse_url($url, PHP_URL_PATH));
+            $requests[] = $endpoint;
+            return $fixtures[$endpoint] ?? $previous;
+        };
+        add_filter('pre_http_request', $respond, 10, 3);
+        try {
+            $result = $this->request('search_person', $fields + ['security' => wp_create_nonce('rrze_faudir_api_nonce')]);
+        } finally {
+            remove_filter('pre_http_request', $respond);
+        }
+        self::assertSame(array_keys($fixtures), $requests);
+        return $result;
+    }
+
+    /** Keep the public-entry requirement in the fieldset, before the inputs and outside the dynamic results. */
+    public function testSearchFormDescribesPublicVisibilityBeforeInputs(): void {
+        $settings = new Settings(new Config(), $this->createStub(CPT::class));
+        ob_start();
+        $settings->render_contacts_tab();
+        $markup = ob_get_clean();
+        $html = new WP_HTML_Tag_Processor($markup);
+        self::assertTrue($html->next_tag('fieldset'));
+        self::assertStringContainsString('faudir-search-visibility', $html->get_attribute('aria-describedby'));
+        self::assertTrue($html->next_tag(['class_name' => 'faudir-person-search__notice']));
+        self::assertSame('faudir-search-visibility', $html->get_attribute('id'));
+        self::assertStringContainsString('public FAUdir entry', $markup);
+        self::assertTrue($html->next_tag('input'));
+        self::assertSame('given-name', $html->get_attribute('id'));
+        self::assertTrue($html->next_tag(['class_name' => 'faudir-person-search__status']));
+        self::assertSame('status', $html->get_attribute('role'));
+    }
+
+    /** A confirmed empty search points to the public portal without sending the search criteria. */
+    public function testEmptySearchLinksToPublicDirectory(): void {
+        $empty = ['response' => ['code' => 200], 'body' => '{"data":[]}'];
+        $result = $this->search(['family_name' => 'Example'], ['persons' => $empty]);
+        self::assertTrue($result['success']);
+        self::assertStringContainsString('faudir-person-search__empty', $result['data']);
+        self::assertStringNotContainsString('contact-card', $result['data']);
+        $html = new WP_HTML_Tag_Processor($result['data']);
+        self::assertTrue($html->next_tag('a'));
+        self::assertSame('https://faudir.fau.de/public', $html->get_attribute('href'));
+    }
+
+    /**
+     * Technical errors must never be presented as an empty public directory search.
+     *
+     * @dataProvider failedSearchCases
+     * @param int $status HTTP status code.
+     * @param string $body Raw directory response.
+     */
+    public function testFailedSearchReturnsAnError(int $status, string $body): void {
+        $response = ['response' => ['code' => $status], 'body' => $body];
+        $result = $this->search(['family_name' => 'Example'], ['persons' => $response]);
+        self::assertFalse($result['success']);
+        self::assertIsString($result['data']);
+        self::assertNotSame('', $result['data']);
+        self::assertStringNotContainsString('faudir-person-search__empty', $result['data']);
+    }
+
+    /**
+     * Include error envelopes even when the directory supplies an empty list.
+     *
+     * @return array<string,array{int,string}> HTTP status and raw response body.
+     */
+    public static function failedSearchCases(): array {
+        return [
+            'unavailable' => [503, '{"data":[]}'],
+            'malformed JSON' => [200, 'broken'],
+            'missing data' => [200, '{}'],
+            'invalid list' => [200, '{"data":"unexpected"}'],
+            'invalid person' => [200, '{"data":[null]}'],
+            'directory error' => [200, '{"data":[],"errors":["Search failed"]}'],
+            'unsuccessful response' => [200, '{"data":[],"success":false}'],
+        ];
+    }
+
+    /** An unavailable workplace lookup prevents a definitive negative answer. */
+    public function testFailedWorkplaceLookupWithNoDirectMatchReturnsAnError(): void {
+        $result = $this->search(['email' => 'sample@example.org'], [
+            'contacts' => new WP_Error('http_request_failed', 'Simulated timeout'),
+            'persons' => ['response' => ['code' => 200], 'body' => '{"data":[]}'],
+        ]);
+        self::assertFalse($result['success']);
+        self::assertIsString($result['data']);
+        self::assertNotSame('', $result['data']);
+    }
+
+    /** A direct email match remains usable when the workplace lookup fails. */
+    public function testDirectEmailMatchSurvivesFailedWorkplaceLookup(): void {
+        $result = $this->search(['email' => 'sample@example.org'], [
+            'contacts' => new WP_Error('http_request_failed', 'Simulated timeout'),
+            'persons' => self::directoryResponse(),
+        ]);
+        self::assertTrue($result['success']);
+        self::assertStringContainsString('contact-card', $result['data']);
+        self::assertStringContainsString('Sample Contact', $result['data']);
+    }
+
+    /** Match a mixed-case identifier with its published profile and present all available addresses. */
+    public function testPersonCardWithOneNameAndMultipleEmails(): void {
+        self::factory()->post->create([
+            'post_type' => 'custom_person', 'post_status' => 'publish',
+            'meta_input' => ['person_id' => 'example123'],
+        ]);
+        $result = $this->search(['family_name' => 'Example'], ['persons' => [
+            'response' => ['code' => 200],
+            'body' => wp_json_encode(['data' => [[
+                'identifier' => 'Example123',
+                'familyName' => 'Example & Co.',
+                'email' => ['one@example.org', 'two@example.org'],
+            ]]]),
+        ]]);
+        self::assertTrue($result['success']);
+        self::assertStringContainsString('Example &amp; Co.', $result['data']);
+        self::assertStringContainsString('one@example.org, two@example.org', $result['data']);
+        self::assertStringNotContainsString('add-person', $result['data']);
+    }
+
+    /** Reject missing criteria and single-character name filters before any directory request. */
+    public function testInvalidCriteriaDoNotQueryTheDirectory(): void {
+        foreach ([[], ['family_name' => '   '], ['given_name' => ' A '], ['family_name' => 'Ö'], ['email' => 'test@']] as $fields) {
+            $result = $this->search($fields, []);
+            self::assertFalse($result['success']);
+            self::assertIsString($result['data']);
+        }
+    }
+
+    /** Existing profiles offer editing only to users with permission to edit that post. */
+    public function testExistingProfileActionsRespectEditPermission(): void {
+        (new Config())->setOption('api_key', 'fixture');
+        add_filter('pre_http_request', [self::class, 'directoryResponse']);
+        $post = self::factory()->post->create([
+            'post_type' => 'custom_person', 'post_status' => 'publish',
+            'meta_input' => ['person_id' => 'example123'],
+        ]);
+        foreach (['administrator' => true, 'contributor' => false] as $role => $canEdit) {
+            $this->_setRole($role);
+            $result = $this->request('search_person', [
+                'security' => wp_create_nonce('rrze_faudir_api_nonce'), 'person_id' => 'example123',
+            ]);
+            self::assertTrue($result['success']);
+            self::assertStringContainsString('Sample Contact', $result['data']);
+            self::assertStringNotContainsString('add-person', $result['data']);
+            $html = new WP_HTML_Tag_Processor($result['data']);
+            self::assertSame($canEdit, $html->next_tag(['tag_name' => 'a', 'class_name' => 'edit-person']));
+            if ($canEdit) {
+                self::assertSame(get_edit_post_link($post, 'raw'), $html->get_attribute('href'));
+            }
+        }
     }
 
     /** Ensure a rejected WordPress insert is reported without an edit link or a new person. */

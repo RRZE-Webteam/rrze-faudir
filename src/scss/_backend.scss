@@ -12,11 +12,198 @@
     --faudir-settings-error-color:  #ffebee;
     --faudir-settings-success-color: #e8f5e9;
     
-    .contacts-wrapper {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 20px;
-	padding-top: 20px;
+    .faudir-person-search {
+        max-width: 960px;
+        margin-top: 20px;
+        overflow-wrap: anywhere;
+
+        form,
+        &__empty,
+        .contact-card {
+            padding: clamp(16px, 3vw, 24px);
+            background: var(--faudir-settings-card-bg);
+            border: 1px solid #c3c4c7;
+            border-radius: 6px;
+        }
+
+        fieldset {
+            min-inline-size: 0;
+        }
+
+        &__notice {
+            display: flex;
+            gap: 12px;
+            align-items: flex-start;
+            margin-bottom: 20px;
+            padding: 14px 16px;
+            background: #eaf5ff;
+            border-inline-start: 4px solid #2271b1;
+            border-radius: 3px;
+            color: #0a3559;
+
+            .dashicons {
+                flex: none;
+                color: #135e96;
+            }
+
+            strong {
+                font-size: 16px;
+                line-height: 1.35;
+            }
+
+            p {
+                margin: 4px 0 0;
+                font-size: 14px;
+            }
+        }
+
+        &__fields {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 16px 24px;
+
+            @media (max-width: 600px) {
+                grid-template-columns: minmax(0, 1fr);
+            }
+
+            label {
+                display: block;
+                margin-bottom: 6px;
+                color: #1d2327;
+                font-size: 14px;
+                font-weight: 600;
+            }
+
+            .regular-text {
+                width: 100%;
+                min-width: 0;
+                min-height: 40px;
+                margin: 0;
+
+                &[aria-invalid="true"]:not(:focus) {
+                    border-color: #b32d2e;
+                }
+            }
+        }
+
+        .description {
+            margin: 12px 0 0;
+        }
+
+        &__actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-top: 16px;
+
+            .spinner {
+                margin: 0;
+            }
+        }
+
+        .button {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            max-width: 100%;
+            min-height: 40px;
+            margin: 0;
+            line-height: 1.4;
+            white-space: normal;
+
+            .dashicons {
+                flex: none;
+                line-height: 1;
+            }
+        }
+
+        [hidden] {
+            display: none;
+        }
+
+        &__validation {
+            margin: 0;
+            color: #b32d2e;
+
+            &:not(:empty) {
+                margin-top: 6px;
+            }
+        }
+
+        &__status {
+            margin: 0;
+
+            &:not(:empty) {
+                margin: 20px 0 12px;
+            }
+
+            &.is-error:not(:empty) {
+                padding: 12px 16px;
+                background: var(--faudir-settings-error-color);
+                border-inline-start: 4px solid #b32d2e;
+            }
+
+            > h2 {
+                margin: 0;
+                color: #1d2327;
+                font-size: 16px;
+                font-weight: 600;
+            }
+        }
+
+        &__empty {
+            h2 {
+                margin: 0 0 12px;
+            }
+
+            p {
+                margin: 8px 0;
+            }
+
+            a {
+                display: inline-flex;
+                gap: 4px;
+                align-items: center;
+
+                .dashicons {
+                    text-decoration: none;
+                }
+            }
+        }
+
+        .contacts-wrapper {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(min(100%, 276px), 1fr));
+            gap: 16px;
+        }
+
+        .contact-card {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            padding: 18px;
+        }
+
+        .contact-name {
+            margin: 0;
+            font-size: 16px;
+            line-height: 1.4;
+        }
+
+        .contact-details p {
+            margin: 0;
+
+            + p {
+                margin-top: 6px;
+            }
+        }
+
+        .contact-actions {
+            margin-top: auto;
+            padding-top: 12px;
+            border-top: 1px solid #dcdcde;
+        }
     }
 
     .organizations-wrapper {
@@ -26,7 +213,6 @@
 	padding-top: 20px;
     }
 
-    .contact-card,
     .organizations-wrapper .organization-card {
 	background-color: var(--faudir-settings-card-bg);
 	border-radius: 10px;
@@ -72,11 +258,6 @@
 	
     }
 
-    #search-person-form > table > tbody > tr:nth-child(1) > td {
-	padding: 10px 0px;
-    }
-
-
     .edit-button {
 	background: #007cba;
 	color: white;
@@ -89,15 +270,7 @@
     .edit-button:hover {
 	background: #006ba1;
     }
-    
-    
-    
-    
-    .edit-person span,
-    .add-person span {
-	vertical-align: middle;
-    }
-    
+
     table.faudir-attributs {
 	width: 100%;
 	th {

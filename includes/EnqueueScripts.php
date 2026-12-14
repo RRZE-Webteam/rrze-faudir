@@ -25,22 +25,23 @@ class EnqueueScripts {
 
     }
 
-    /** Assets global registrieren – Version = Plugin-Version */
+    /** Register the shared stylesheet and the administration script. */
     public static function register_shared_assets(): void {
-        $version = self::get_plugin_version();
+        $style = 'assets/css/rrze-faudir.css';
+        $script = 'assets/js/rrze-faudir-admin.js';
 
         wp_register_style(
             'rrze-faudir',
-            plugin()->getUrl() . 'assets/css/rrze-faudir.css',
+            plugin()->getUrl() . $style,
             [],
-            $version
+            self::get_asset_version($style)
         );
 
         wp_register_script(
             'rrze-faudir-admin-js',
-            plugin()->getUrl() . 'assets/js/rrze-faudir-admin.js',
+            plugin()->getUrl() . $script,
             ['jquery'],
-            $version,
+            self::get_asset_version($script),
             true
         );
     }
@@ -168,7 +169,12 @@ class EnqueueScripts {
             'confirm_clear_cache'   => __('Are you sure you want to clear the cache?', 'rrze-faudir'),
             'confirm_import'        => __('Are you sure you want to import contacts from FAU person?', 'rrze-faudir'),
             'edit_text'             => __('Edit', 'rrze-faudir'),
-            'add_text'              => __('Add', 'rrze-faudir'),
+            'searching_text'        => __('Searching FAUdir…', 'rrze-faudir'),
+            /* translators: %d: Number of people displayed in the search results. */
+            'search_results_text'   => __('Search results (%d)', 'rrze-faudir'),
+            'search_failed_text'    => __('The FAUdir search failed. Please try again later.', 'rrze-faudir'),
+            'publishing_text'       => __('Publishing…', 'rrze-faudir'),
+            'publish_failed_text'   => __('The person could not be published. Please try again.', 'rrze-faudir'),
             'saving_text'           => __('Saving...', 'rrze-faudir'),
             'saved_text'            => __('Saved', 'rrze-faudir'),
             'save_text'             => __('Save as Default Organization', 'rrze-faudir'),
@@ -212,14 +218,15 @@ class EnqueueScripts {
         self::enqueue_frontend();
     }
 
-    /** Plugin-Version aus dem Header der Hauptdatei */
-    private static function get_plugin_version(): ?string {
-        static $cached = null;
-        if ($cached !== null) {
-            return $cached;
-        }
-        $data['Version'] = plugin()->getVersion();
-        $ver  = isset($data['Version']) ? trim((string) $data['Version']) : '';
-        return $cached = ($ver !== '' ? $ver : null);
+    /**
+     * Invalidate cached admin assets after a rebuild, even between plugin releases.
+     *
+     * @param string $asset Path relative to the plugin directory.
+     * @return string Plugin version, with the file timestamp in the admin area.
+     */
+    private static function get_asset_version(string $asset): string {
+        $version = plugin()->getVersion();
+        $path = plugin()->getDirectory() . $asset;
+        return is_admin() && is_file($path) ? $version . '.' . filemtime($path) : $version;
     }
 }

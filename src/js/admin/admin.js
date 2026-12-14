@@ -1,4 +1,7 @@
-jQuery(function ($) {
+/* global jQuery, rrzeFaudirAjax */
+
+/** Initialize the FAUdir admin controls present on this WordPress screen. */
+jQuery(($) => {
   /** Request a cache clear for the current site after the administrator confirms. */
   $('#clear-cache-button').on('click', function () {
     if (!window.rrzeFaudirAjax) return;
@@ -60,91 +63,171 @@ jQuery(function ($) {
       rrzeFaudirSetModalContent('An error occurred during the import.');
     });
   });
-  // --- Personensuche ---
-  if ($('#search-person-form').length) {
-    // Enter verhindern
-    $('#search-person-form input').on('keypress', function (e) {
-      if (e.which === 13) {
-        e.preventDefault();
-        $('#search-person-form').submit();
-      }
-    });
 
-    // Button enable/disable
-    $('#search-person-form input').on('input', function () {
-      var disabled = true;
-      $('#search-person-form input[type="text"], #search-person-form input[type="email"]').each(function () {
-        if ($(this).val() !== '') disabled = false;
+  /**
+   * Bind the directory search and publication actions to the contacts tab.
+   *
+   * @param {JQuery} $form Person search form.
+   */
+  function initPersonSearch($form) {
+    const $fields = $form.find('input[type="text"]');
+    const $submit = $form.find('button[type="submit"]');
+    const $spinner = $form.find('.spinner');
+    const $status = $form.siblings('.faudir-person-search__status');
+    const $results = $form.siblings('#contacts-list');
+    let searching = false;
+
+    /**
+     * Apply the same trimmed criteria to button clicks and native Enter submissions.
+     *
+     * @return {boolean} Whether a new search can start.
+     */
+    function validateSearch() {
+      let hasTerm = false;
+      let valid = true;
+      /** Count Unicode characters in name fields, including characters outside the BMP. */
+      $fields.each(function () {
+        const value = this.value.trim();
+        if (value) hasTerm = true;
+        if (this.id !== 'given-name' && this.id !== 'family-name') return;
+
+        const tooShort = Array.from(value).length === 1;
+        const errorId = this.id + '-error';
+        $('#' + errorId).prop('hidden', !tooShort);
+        $(this).attr('aria-invalid', tooShort ? 'true' : null)
+          .attr('aria-describedby', tooShort ? errorId : null);
+        if (tooShort) valid = false;
       });
-      if ($('#given-name').val().length === 1 || $('#family-name').val().length === 1) {
-        disabled = true;
+      const enabled = hasTerm && valid && !searching;
+      $submit.prop('disabled', !enabled);
+      return enabled;
+    }
+
+    /**
+     * Report WordPress errors as plain text, with a fallback for network and nonce failures.
+     *
+     * @param {Object} [response] WordPress AJAX response or failed request.
+     */
+    function showSearchError(response) {
+      const message = response?.responseJSON?.data ?? response?.data;
+      const text = typeof message === 'string' && message ? message : rrzeFaudirAjax.search_failed_text;
+      $status.addClass('is-error').text(text);
+    }
+
+    /**
+     * Display server-rendered results and announce a summary instead of reading every card.
+     *
+     * @param {Object} response WordPress AJAX response.
+     */
+    function showResults(response) {
+      if (!response || !response.success || typeof response.data !== 'string') {
+        showSearchError(response);
+        return;
       }
-      $('#search-person-form button').prop('disabled', disabled);
-    });
 
-    // AJAX Submit
-    $('#search-person-form').on('submit', function (e) {
-      e.preventDefault();
-      if (!window.rrzeFaudirAjax) return;
-
-      var personId = $('#person-id').val().trim();
-      var givenName = $('#given-name').val().trim();
-      var familyName = $('#family-name').val().trim();
-      var email = $('#email').val().trim();
-
-      if (personId || givenName || familyName || email) {
-        $.post(rrzeFaudirAjax.ajax_url, {
-          action: 'rrze_faudir_search_person',
-          security: rrzeFaudirAjax.api_nonce,
-          person_id: personId,
-          given_name: givenName,
-          family_name: familyName,
-          email: email
-        }).done(function (response) {
-          $('#contacts-list').html(response.success ? response.data : '<p>' + response.data + '</p>');
-        }).fail(function () {
-          $('#contacts-list').html('<p>An error occurred during the request.</p>');
-        });
+      $results.html(response.data);
+      const count = $results.find('.contact-card').length;
+      const $empty = $results.find('.faudir-person-search__empty');
+      if (count) {
+        const heading = rrzeFaudirAjax.search_results_text.replace('%d', count);
+        $status.empty().append($('<h2>').text(heading));
+      } else if ($empty.length) {
+        $status.empty().append($empty);
       } else {
-        $('#contacts-list').html('<p>Please enter a valid search term.</p>');
+        $results.empty();
+        showSearchError();
       }
-    });
+    }
+
+    /**
+     * Keep the submitted values visible while a request is pending.
+     *
+     * @param {boolean} busy Whether the directory is being queried.
+     */
+    function setSearching(busy) {
+      searching = busy;
+      $fields.prop('readOnly', busy);
+      $spinner.toggleClass('is-active', busy);
+      $results.attr('aria-busy', String(busy));
+      validateSearch();
+    }
+
+    /**
+     * Search once for the current criteria without reloading the settings page.
+     *
+     * @param {JQuery.Event} event Native form submission.
+     */
+    function search(event) {
+      event.preventDefault();
+      if (!validateSearch()) return;
+
+      setSearching(true);
+      $results.empty();
+      $status.removeClass('is-error').text(rrzeFaudirAjax.searching_text);
+      $.post(rrzeFaudirAjax.ajax_url, {
+        action: 'rrze_faudir_search_person',
+        security: rrzeFaudirAjax.api_nonce,
+        person_id: $('#person-id').val().trim(),
+        given_name: $('#given-name').val().trim(),
+        family_name: $('#family-name').val().trim(),
+        email: $('#email').val().trim()
+      }).done(showResults).fail(showSearchError).always(setSearching.bind(null, false));
+    }
+
+    /** Publish the selected profile, with feedback local to its result card. */
+    function publishPerson() {
+      const $button = $(this);
+      const $error = $button.siblings('[role="alert"]');
+      const originalLabel = $button.contents().detach();
+      $button.prop('disabled', true).text(rrzeFaudirAjax.publishing_text);
+      $error.empty();
+
+      /** Allow another attempt and keep the original action label and icon. */
+      function showPublishError() {
+        $button.empty().append(originalLabel).prop('disabled', false);
+        $error.text(rrzeFaudirAjax.publish_failed_text);
+      }
+
+      /**
+       * Show a link only when the current user can edit the newly published profile.
+       *
+       * @param {Object} response WordPress AJAX response with the editor URL.
+       */
+      function showEditLink(response) {
+        if (!response?.success || !response.data) {
+          showPublishError();
+          return;
+        }
+        if (!response.data.edit_url) {
+          $button.replaceWith($('<span>', { role: 'status' }).text(response.data.message || rrzeFaudirAjax.saved_text));
+          return;
+        }
+        const $link = $('<a>', { href: response.data.edit_url, class: 'edit-person button' })
+          .append('<span class="dashicons dashicons-edit" aria-hidden="true"></span>')
+          .append(document.createTextNode(rrzeFaudirAjax.edit_text));
+        $button.replaceWith($link);
+        if (document.activeElement === document.body) $link.trigger('focus');
+      }
+
+      $.post(rrzeFaudirAjax.ajax_url, {
+        action: 'rrze_faudir_create_custom_person',
+        security: rrzeFaudirAjax.api_nonce,
+        person_name: $button.attr('data-name'),
+        person_id: $button.attr('data-id'),
+        functions: $button.data('functionLabel') || []
+      }).done(showEditLink).fail(showPublishError);
+    }
+
+    $fields.on('input', validateSearch);
+    $form.on('submit', search);
+    $results.on('click', '.add-person', publishPerson);
+    validateSearch();
   }
 
-  // --- „Add person“-Button (Delegation) ---
-  $(document).on('click', '.add-person', function () {
-    if (!window.rrzeFaudirAjax) return;
-
-    var $btn = $(this);
-    var personName = $btn.data('name');
-    var personId = $btn.data('id');
-    var functions = $btn.data('functionLabel') || [];
-
-    $btn.prop('disabled', true).html('<span class="dashicons dashicons-update"></span> ' + rrzeFaudirAjax.add_text);
-
-    $.post(rrzeFaudirAjax.ajax_url, {
-      action: 'rrze_faudir_create_custom_person',
-      security: rrzeFaudirAjax.api_nonce,
-      person_name: personName,
-      person_id: personId,
-      functions: functions
-    }).done(function (response) {
-      if (response.success) {
-        var editLink = $('<a>', {
-          href: response.data.edit_url,
-          class: 'edit-person button',
-          html: '<span class="dashicons dashicons-edit"></span> ' + rrzeFaudirAjax.edit_text
-        });
-        $btn.replaceWith(editLink);
-      } else {
-        alert('Error creating custom person: ' + (response.data || 'Unknown error'));
-      }
-    }).fail(function () {
-      alert('An error occurred while creating the custom person.');
-    }).always(function () {
-      $btn.prop('disabled', false).html(rrzeFaudirAjax.add_text);
-    });
-  });
+  const $personSearch = $('#search-person-form');
+  if ($personSearch.length && window.rrzeFaudirAjax) {
+    initPersonSearch($personSearch);
+  }
 
   // --- Orgsuche ---
   if ($('#search-org-form').length) {

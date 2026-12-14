@@ -63,6 +63,10 @@ msgstr[0] "%d Person wurde erfolgreich aus dem Plugin FAU-Person importiert."
 msgstr[1] ""
 "%d Personen wurden erfolgreich aus dem Plugin FAU-Person importiert."
 
+#: includes/Settings.php
+msgid "(opens in a new tab)"
+msgstr "(öffnet in einem neuen Tab)"
+
 #: build/blocks/faudir/index.js:1
 msgid "Academic Suffix"
 msgstr "Namenszusatz"
@@ -86,10 +90,6 @@ msgstr "Zuerst akademischer Titel, dann Familienname"
 #: includes/Dashboard.php:100
 msgid "Acknowledge and hide this notice"
 msgstr "Diese Benachrichtigung bestätigen und ausblenden"
-
-#: includes/EnqueueScripts.php:165 includes/Settings.php:1078
-msgid "Add"
-msgstr "Hinzufügen"
 
 #: includes/CPT.php:932
 msgid "Add New"
@@ -130,13 +130,6 @@ msgstr "erweiterte Einstellungen"
 #: includes/Dashboard.php:63
 msgid "Affected entries:"
 msgstr "Betroffene Einträge"
-
-#: includes/Settings.php:487
-msgid ""
-"After a successful search, a person can be taken over for further processing."
-msgstr ""
-"Nach einer erfolgreichen Suche, kann die gefundene Person zur weiteren "
-"Bearbeitung übernommen werden."
 
 #: includes/Migration.php:57
 msgid "After this you can restart importing old contact entries from there."
@@ -191,10 +184,6 @@ msgstr "API-Einstellungen"
 #: build/blocks/service/index.js:151
 msgid "API value"
 msgstr "API Wert"
-
-#: includes/Settings.php:502
-msgid "API-Person-Identifier"
-msgstr "API-Personenkennung"
 
 #: build/blocks/faudir/index.js:1
 msgid "Appearance"
@@ -382,6 +371,14 @@ msgstr "Ändere Darstellung"
 msgid "Change the Data"
 msgstr "Ändere Daten"
 
+#: includes/Settings.php
+msgid "Check in FAUdir"
+msgstr "In FAUdir prüfen"
+
+#: includes/Settings.php
+msgid "Check the spelling or try using fewer search fields."
+msgstr "Prüfen Sie die Schreibweise oder versuchen Sie es mit weniger Suchfeldern."
+
 #: includes/Config.php:149 includes/Contact.php:226
 #: includes/Organization.php:265 templates/person_list.php:286
 #: templates/person_table.php:272 build/blocks/faudir/index.js:1
@@ -538,13 +535,17 @@ msgstr ""
 "Die Organisations-ID konnte anhand der angegebenen Organisationsnummer nicht "
 "ermittelt werden."
 
+#: includes/Settings.php
+msgid "Create and publish"
+msgstr "Anlegen und veröffentlichen"
+
 #: includes/Settings.php:546
 msgid "Current Default Organization"
 msgstr "Aktuelle Standardorganisation"
 
 #: includes/CPT.php:791
 msgid "Custom person created successfully!"
-msgstr "Der gesamte Cache wurde erfolgreich gelöscht!"
+msgstr "Die Person wurde erfolgreich veröffentlicht."
 
 #: includes/CPT.php:254
 msgid "Data"
@@ -700,6 +701,10 @@ msgstr ""
 "Geben Sie 6–10 Ziffern oder eine durch Kommas getrennte Liste von 10-"
 "stelligen Zahlen ein."
 
+#: includes/Settings.php
+msgid "Enter at least two characters."
+msgstr "Bitte geben Sie mindestens zwei Zeichen ein."
+
 #: includes/Settings.php:566
 msgid "Enter organization name or identifier"
 msgstr "Gebe den Namen oder die Kennung der Organisation ein"
@@ -784,6 +789,10 @@ msgstr "Das Plugin FAU Person ist nicht aktiviert."
 #: includes/CPT.php:254 includes/CPT.php:370
 msgid "FAUdir"
 msgstr "FAUdir"
+
+#: includes/Settings.php
+msgid "FAUdir ID"
+msgstr "FAUdir-ID"
 
 #: includes/CPT.php:308
 msgid "FAUdir Identifier"
@@ -1147,20 +1156,13 @@ msgstr "Kein Kontakt gefunden."
 msgid "No contacts found with the provided identifier."
 msgstr "Keine Kontakte mit der angegebenen Kennung gefunden."
 
-#: includes/Settings.php:1086
-msgid "No contacts found. Please verify the IdM-Kennung or names provided."
-msgstr ""
-"Keine Kontakte gefunden. Bitte überprüfe die IdM-Kennung oder die "
-"angegebenen Namen."
-
 #: build/blocks/service/index.js:151
 msgid "No data"
 msgstr "Keine Daten gefunden"
 
 #: includes/CPT.php:438
 msgid "No history entries yet."
-msgstr ""
-"Bisher keine Änderungseinträge.\n"
+msgstr "Bisher keine Änderungseinträge."
 
 #: templates/org_compact.php:236 templates/org_default.php:234
 msgid "No org entry could be found."
@@ -1186,6 +1188,10 @@ msgid "No people could be found for display using the specified parameters."
 msgstr ""
 "Es konnten keine Personen zur Anzeige anhand der angegebenen Parameter "
 "gefunden werden."
+
+#: includes/Settings.php
+msgid "No people found"
+msgstr "Keine Person gefunden"
 
 #: includes/Dashboard.php:41
 msgid "No recent availability issues."
@@ -1219,7 +1225,7 @@ msgstr "Akademische Titel normalisieren"
 msgid "Nothing to display."
 msgstr "Nichts darzustellen."
 
-#: includes/Settings.php:491 includes/Settings.php:715
+#: includes/Settings.php:715
 msgid "Notice"
 msgstr "Hinweis"
 
@@ -1250,6 +1256,14 @@ msgid ""
 msgstr ""
 "Falls es keine lokale Profilseite gibt, wird hiermit auf das Profil auf dem "
 "FAUdir Portal verlinkt."
+
+#: includes/Settings.php
+msgid "One field is enough. If you fill in several fields, all criteria must match."
+msgstr "Ein Suchfeld genügt. Bei mehreren Angaben müssen alle Kriterien zutreffen."
+
+#: includes/Settings.php
+msgid "Only people with a public FAUdir entry can be found here."
+msgstr "Hier finden Sie nur Personen mit öffentlichem FAUdir-Eintrag."
 
 #: includes/Settings.php:767
 msgid ""
@@ -1321,6 +1335,10 @@ msgstr "Seite"
 msgid "Parent Organization"
 msgstr "Übergeordnete Organisation"
 
+#: includes/Settings.php
+msgid "People whose entries are only visible after signing in will not appear here."
+msgstr "Personen, deren Eintrag nur nach einer Anmeldung sichtbar ist, erscheinen hier nicht."
+
 #: build/blocks/faudir/index.js:1
 msgid "Per-criterion order"
 msgstr "Reihenfolge nach Auswahl"
@@ -1382,6 +1400,10 @@ msgstr ""
 msgid "Please enter a search term"
 msgstr "Bitte geben Sie einen Suchbegriff ein"
 
+#: includes/Settings.php
+msgid "Please enter a valid email address."
+msgstr "Bitte geben Sie eine gültige E-Mail-Adresse ein."
+
 #: build/blocks/faudir/index.js:1
 msgid ""
 "Please enter a valid FAUdir URL or a valid 10- or 11-character person "
@@ -1397,13 +1419,9 @@ msgstr ""
 "Bitte geben Sie eine gültige FAUdir-URL oder eine gültige 10-stellige FAUdir "
 "Id der Person ein."
 
-#: includes/Settings.php:485
-msgid ""
-"Please enter at least one search term. If more than one parameter is entered,"
-" the search results must contain all values (AND search)."
-msgstr ""
-"Bitte geben Sie mindestens einen Suchbegriff ein. Bei mehreren Parametern "
-"müssen die Suchergebnisse alle Werte enthalten (UND-Suche)."
+#: includes/Settings.php
+msgid "Please enter at least one search term."
+msgstr "Bitte geben Sie mindestens einen Suchbegriff ein."
 
 #: build/blocks/faudir/index.js:1
 msgid ""
@@ -1426,13 +1444,6 @@ msgstr ""
 "Bitte geben Sie entweder die vollständige FAUdir-URL (\"https://faudir.fau."
 "de/public/org/…\") oder die FAUdir-ID (den letzten Teil der URL nach "
 "\"org/\") ein."
-
-#: includes/Settings.php:492
-msgid ""
-"Please note that only people whose FAUdir entries are public can be found."
-msgstr ""
-"Bitte beachten Sie, dass nur Personen gefunden werden können, deren FAUdir-"
-"Einträge öffentlich sind."
 
 #: includes/CPT.php:241
 msgid ""
@@ -1529,6 +1540,10 @@ msgstr "Profil"
 msgid "Profilpages"
 msgstr "Profilseite"
 
+#: includes/EnqueueScripts.php
+msgid "Publishing…"
+msgstr "Wird veröffentlicht…"
+
 #: includes/CPT.php:254 includes/CPT.php:370
 msgid "Read-only"
 msgstr "Nur lesbar"
@@ -1609,7 +1624,7 @@ msgstr "Speichern..."
 msgid "Scholarship holder"
 msgstr "Stipendiat"
 
-#: includes/Settings.php:522 includes/Settings.php:568
+#: includes/Settings.php:568
 msgid "Search"
 msgstr "Suchen"
 
@@ -1629,6 +1644,15 @@ msgstr "Suche nach FAU-Organisationen nach Namen oder Kennung."
 msgid "Search Organizations"
 msgstr "Suchorganisationen"
 
+#: includes/Settings.php
+msgid "Search people"
+msgstr "Personen suchen"
+
+#. translators: %d: Number of people displayed.
+#: includes/EnqueueScripts.php
+msgid "Search results (%d)"
+msgstr "Suchergebnisse (%d)"
+
 #: includes/Settings.php:564
 msgid "Search Term"
 msgstr "Suchbegriff"
@@ -1636,6 +1660,10 @@ msgstr "Suchbegriff"
 #: includes/Settings.php:498
 msgid "Search Terms"
 msgstr "Suchbegriffe"
+
+#: includes/EnqueueScripts.php
+msgid "Searching FAUdir…"
+msgstr "FAUdir wird durchsucht…"
 
 #: includes/Config.php:210
 msgid "Secretary"
@@ -1843,6 +1871,10 @@ msgstr ""
 "über Ihre Website geändert werden. Kontaktdaten können nur im FAUdir-Portal "
 "bearbeitet werden."
 
+#: includes/Settings.php includes/EnqueueScripts.php
+msgid "The FAUdir search failed. Please try again later."
+msgstr "Die FAUdir-Suche ist fehlgeschlagen. Bitte versuchen Sie es später erneut."
+
 #: includes/CPT.php:255
 msgid ""
 "The following data comes from the FAUdir portal. A change of data is only "
@@ -1853,10 +1885,18 @@ msgstr ""
 "ist nur von den Personen oder den beauftragten Kontaktpersonen im IdM Portal "
 "möglich."
 
+#: includes/EnqueueScripts.php
+msgid "The person could not be published. Please try again."
+msgstr "Die Person konnte nicht veröffentlicht werden. Bitte versuchen Sie es erneut."
+
 #: build/blocks/faudir/index.js:1
 #| msgid "The Preview is loading…"
 msgid "The preview is loading…"
 msgstr "Die Vorschau wird geladen…"
+
+#: includes/Settings.php
+msgid "The search only finds people with a public FAUdir entry."
+msgstr "Die Suche findet nur Personen mit öffentlichem FAUdir-Eintrag."
 
 #: build/blocks/faudir/index.js:1
 #| msgid ""

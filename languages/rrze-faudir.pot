@@ -882,9 +882,21 @@ msgstr ""
 msgid "Edit"
 msgstr ""
 
-#: includes/EnqueueScripts.php:165
-#: includes/Settings.php:1078
-msgid "Add"
+#: includes/EnqueueScripts.php
+msgid "Searching FAUdir…"
+msgstr ""
+
+#. translators: %d: Number of people displayed.
+#: includes/EnqueueScripts.php
+msgid "Search results (%d)"
+msgstr ""
+
+#: includes/EnqueueScripts.php
+msgid "Publishing…"
+msgstr ""
+
+#: includes/EnqueueScripts.php
+msgid "The person could not be published. Please try again."
 msgstr ""
 
 #: includes/EnqueueScripts.php:166
@@ -1262,32 +1274,38 @@ msgstr ""
 msgid "Show image caption (Bildunterschrift)"
 msgstr ""
 
-#: includes/Settings.php:485
-msgid "Please enter at least one search term. If more than one parameter is entered, the search results must contain all values (AND search)."
-msgstr ""
-
-#: includes/Settings.php:487
-msgid "After a successful search, a person can be taken over for further processing."
-msgstr ""
-
-#: includes/Settings.php:491
 #: includes/Settings.php:715
 msgid "Notice"
 msgstr ""
 
-#: includes/Settings.php:492
-msgid "Please note that only people whose FAUdir entries are public can be found."
+#: includes/Settings.php
+msgid "The search only finds people with a public FAUdir entry."
+msgstr ""
+
+#: includes/Settings.php
+msgid "People whose entries are only visible after signing in will not appear here."
+msgstr ""
+
+#: includes/Settings.php
+msgid "FAUdir ID"
+msgstr ""
+
+#: includes/Settings.php
+msgid "Enter at least two characters."
+msgstr ""
+
+#: includes/Settings.php
+msgid "One field is enough. If you fill in several fields, all criteria must match."
+msgstr ""
+
+#: includes/Settings.php
+msgid "Search people"
 msgstr ""
 
 #: includes/Settings.php:498
 msgid "Search Terms"
 msgstr ""
 
-#: includes/Settings.php:502
-msgid "API-Person-Identifier"
-msgstr ""
-
-#: includes/Settings.php:522
 #: includes/Settings.php:568
 msgid "Search"
 msgstr ""
@@ -1528,8 +1546,41 @@ msgstr[1] ""
 msgid "Error: %s"
 msgstr ""
 
-#: includes/Settings.php:1086
-msgid "No contacts found. Please verify the IdM-Kennung or names provided."
+#: includes/Settings.php
+msgid "No people found"
+msgstr ""
+
+#: includes/Settings.php
+msgid "Check the spelling or try using fewer search fields."
+msgstr ""
+
+#: includes/Settings.php
+msgid "Only people with a public FAUdir entry can be found here."
+msgstr ""
+
+#: includes/Settings.php
+msgid "Check in FAUdir"
+msgstr ""
+
+#: includes/Settings.php
+msgid "(opens in a new tab)"
+msgstr ""
+
+#: includes/Settings.php
+msgid "Create and publish"
+msgstr ""
+
+#: includes/Settings.php
+msgid "Please enter at least one search term."
+msgstr ""
+
+#: includes/Settings.php
+msgid "Please enter a valid email address."
+msgstr ""
+
+#: includes/Settings.php
+#: includes/EnqueueScripts.php
+msgid "The FAUdir search failed. Please try again later."
 msgstr ""
 
 #: includes/Settings.php:1095
