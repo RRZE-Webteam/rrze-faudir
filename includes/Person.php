@@ -932,10 +932,31 @@ class Person {
         return '';                       
     }
     
-   /*
-    * Get Image as HTML or Replacement
-    */
-   public function getImage(string $css_classes = '', ?bool $signature = null, ?bool $figcaption = null, ?bool $displaycopyright = null, ?string $link_url = null): string {
+    /**
+     * Render a portrait or the configured initials placeholder.
+     *
+     * @param string      $css_classes      Extra CSS classes for the figure.
+     * @param bool|null   $signature        Allow initials when the photo is missing.
+     * @param bool|null   $figcaption       Show the attachment caption.
+     * @param bool|null   $displaycopyright Show the photo credit in the caption.
+     * @param string|null $link_url         Optional link around the figure.
+     * @return string Figure markup, or an empty string if no image can be displayed.
+     */
+    public function getImage(string $css_classes = '', ?bool $signature = null, ?bool $figcaption = null, ?bool $displaycopyright = null, ?string $link_url = null): string {
+        return $this->getImageData($css_classes, $signature, $figcaption, $displaycopyright, $link_url)['html'];
+    }
+
+    /**
+     * Resolve the visible image and its metadata URL from the same WordPress attachment.
+     *
+     * @param string      $css_classes      Extra CSS classes for the figure.
+     * @param bool|null   $signature        Allow initials when the photo is missing.
+     * @param bool|null   $figcaption       Show the attachment caption.
+     * @param bool|null   $displaycopyright Show the photo credit in the caption.
+     * @param string|null $link_url         Optional link around the figure.
+     * @return array{html: string, url: string} The URL is empty for initials or missing images.
+     */
+    public function getImageData(string $css_classes = '', ?bool $signature = null, ?bool $figcaption = null, ?bool $displaycopyright = null, ?string $link_url = null): array {
         $postid = !empty($this->postid) ? $this->postid : $this->getPostId();
 
         // Link-URL validieren
@@ -970,8 +991,8 @@ class Person {
            $thumb_id = get_post_thumbnail_id($postid);
            $img_src  = $thumb_id ? wp_get_attachment_image_src($thumb_id, 'full') : false;
 
-           if ($img_src) {
-               $src    = $img_src[0];
+           $src = esc_url_raw((string) ($img_src[0] ?? ''), ['http', 'https']);
+           if ($src !== '') {
                $width  = $img_src[1];
                $height = $img_src[2];
 
@@ -1002,14 +1023,12 @@ class Person {
                $meta = wp_get_attachment_metadata($thumb_id);
                $copyrightText = '';
                $schemaMeta = [];
-               $required_imageprop_given = false;
                
                if (is_array($meta) && !empty($meta['image_meta'])) {
                     $imeta = (array) $meta['image_meta'];
                     if (!empty($imeta['copyright'])) {
                         $copyrightText = trim((string) $imeta['copyright']);
                         $schemaMeta['copyrightNotice'] = $copyrightText;
-                        $required_imageprop_given = true;
                     } elseif (!empty($imeta['credit'])) {
                         $copyrightText = trim((string) $imeta['credit']);
                     }
@@ -1019,15 +1038,9 @@ class Person {
                         $schemaMeta['name'] = (string) $imeta['title'];
                     }
 
-                    // caption (IPTC caption/abstract) – unabhängig davon, ob du eine sichtbare figcaption ausgibst
-                    if (!empty($captionText)) {
-                        $schemaMeta['caption'] = (string) $captionText;
-                    }
-
                     // creditText
                     if (!empty($imeta['credit'])) {
                         $schemaMeta['creditText'] = (string) $imeta['credit'];
-                        $required_imageprop_given = true;
                     }  
 
                     // dateCreated (UNIX → ISO 8601)
@@ -1042,36 +1055,19 @@ class Person {
                     }
                    
                }
-               if (($required_imageprop_given === false) && (empty($schemaMeta['license']))) {
-                   // wir haben nur die url. Das reicht nicht, wir brauchen mindestens einen der folgenden 
-                   // itemprops: creator, creditText, copyrightNotice, licence
-                   // befülle daher wenigstens licence mit der Impressums-URL
-                    $locale = function_exists('get_locale') ? (string) get_locale() : (string) get_bloginfo('language');
-                    // DE → /impressum, sonst → /imprint
-                    $slug   = (stripos($locale, 'de') === 0) ? 'impressum' : 'imprint';
 
-                    // Domain + URI
-                    $url = home_url('/' . $slug);
-
-                    if (filter_var($url, FILTER_VALIDATE_URL)) {
-                        // schema.org korrekt:
-                        $schemaMeta['license'] = $url;
-                    }
-               }
-                   
-               
-               
                if ($copyrightText !== '') {
                     Filters::pushCopyright($copyrightText, $thumb_id);
                }
                 
                // HTML zusammenbauen
-               $html  = '<figure itemprop="image" itemscope itemtype="http://schema.org/ImageObject"';
+               $html  = '<figure itemprop="image" itemscope itemtype="https://schema.org/ImageObject"';
                if (!empty($css_classes)) {
                    $html .= ' class="' . esc_attr($css_classes) . '"';
                }
                 $html .= '>';
 
+                $html .= '<link itemprop="url" href="' . esc_url($src) . '">';
                 $html .= '<img src="' . esc_url($src) . '" ';
                 if ($alt !== '') {
                     $html .= 'alt="' . esc_attr($alt) . '" ';
@@ -1114,7 +1110,7 @@ class Person {
                 if ($valid_link_url !== null) {
                     $html = '<a href="' . esc_url($valid_link_url) . '">' . $html . '</a>';
                 }
-               return $html;
+               return ['html' => $html, 'url' => $src];
            }
        }
 
@@ -1131,11 +1127,11 @@ class Person {
                 $html = '<a href="' . esc_url($valid_link_url) . '">' . $html . '</a>';
             }
 
-           return $html;
+           return ['html' => $html, 'url' => ''];
        }
 
-       return '';
-   }
+       return ['html' => '', 'url' => ''];
+    }
 
     
    /*

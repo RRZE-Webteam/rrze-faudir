@@ -718,28 +718,62 @@ class Settings {
 
 
 
+    /**
+     * Show the minimum lifetime and scope of the shortcode and block output cache.
+     */
     public function render_cache_timeout(): void {
-        $value = (int) $this->config->get('cache_timeout');
-        $min = CONSTANTS::TRANSIENT_CACHE_TIMEOUT;
-        if (empty($value) || ($value < $min)) {
-            $value = $min;
-        }
-      
-
-        echo '<label><input type="number" name="rrze_faudir_options[cache_timeout]" value="' . esc_attr($value) . '" min="'.esc_attr($min).'">';
-        echo '<p class="description">' . esc_html__('Set the output cache timeout in minutes (minimum 15 minutes).', 'rrze-faudir') . '</p></label>';
+        $min = Constants::TRANSIENT_CACHE_TIMEOUT;
+        $value = max($min, (int) $this->config->get('cache_timeout'));
+        ?>
+        <input type="number" name="rrze_faudir_options[cache_timeout]" value="<?php echo esc_attr($value); ?>" min="<?php echo esc_attr($min); ?>"
+            aria-label="<?php esc_attr_e('Cache Timeout (in minutes)', 'rrze-faudir'); ?>" aria-describedby="faudir-cache-timeout-help">
+        <p class="description" id="faudir-cache-timeout-help">
+            <?php
+            printf(
+                /* translators: %d: Minimum output cache lifetime in minutes. */
+                esc_html__('This setting applies only to shortcode and block output (minimum %d minutes). The plugin renders individual profile pages on every request.', 'rrze-faudir'),
+                $min
+            );
+            ?>
+        </p>
+        <?php
     }
 
+    /**
+     * Explain the separate API cache lifetimes and offer to clear both caches on this site.
+     */
     public function render_clear_cache(): void {
-        echo '<button type="button" class="button button-secondary" id="clear-cache-button">' . esc_html__('Clear Cache Now', 'rrze-faudir') . '</button>';
-        echo '<p class="description">' . esc_html__('Click the button to clear all cached data, including also data cache.', 'rrze-faudir') . '</p>';
-        
-       echo '<div class="notice notice-info inline">';
-        echo '<p><strong>' . esc_html__('Notice', 'rrze-faudir') . ':</strong> ';
-        echo esc_html__('All data from FAUdir (e.g. personal entries) are cached separately for up to 3 hours. This function will also reset the FAUdir data.', 'rrze-faudir');
-        echo '</p>';
-        echo '</div>';
-        
+        $times = Constants::TRANSIENT_TIMES;
+        $jitter = Constants::TRANSIENT_JITTER_MINUTES;
+        ?>
+        <button type="button" class="button button-secondary" id="clear-cache-button" aria-describedby="faudir-clear-cache-help">
+            <?php esc_html_e('Clear Cache Now', 'rrze-faudir'); ?>
+        </button>
+        <p class="description" id="faudir-clear-cache-help">
+            <?php esc_html_e('Clears both the output cache and the FAUdir API cache for this site.', 'rrze-faudir'); ?>
+        </p>
+        <div class="notice notice-info inline">
+            <p>
+                <?php
+                printf(
+                    /* translators: 1, 2: Minimum and maximum minutes for people and contacts. 3, 4: Minimum and maximum minutes for organizations. */
+                    esc_html__('The plugin caches data from the FAUdir API separately. It stores person and contact data for %1$d–%2$d minutes and organization data for %3$d–%4$d minutes.', 'rrze-faudir'),
+                    $times['persons'], $times['persons'] + $jitter,
+                    $times['organizations'], $times['organizations'] + $jitter
+                );
+                ?>
+            </p>
+            <p>
+                <?php
+                printf(
+                    /* translators: %d: Cache lifetime in minutes for successful person searches with no matches. */
+                    esc_html__('If a person search in the WordPress admin area succeeds but finds no matches, the plugin caches that result for %d minutes.', 'rrze-faudir'),
+                    Constants::ADMIN_EMPTY_SEARCH_MINUTES
+                );
+                ?>
+            </p>
+        </div>
+        <?php
     }
 
     public function render_error_message(): void {
@@ -916,7 +950,7 @@ class Settings {
     }
 
     /**
-     * Remove FAUdir transient values and expiry records owned by the current site.
+     * Retire this site's cached output and API responses and clean up database transients.
      */
     public function clear_cache(): void {
         global $wpdb;
@@ -926,6 +960,9 @@ class Settings {
             wp_send_json_error(__('Insufficient permissions.', 'rrze-faudir'), 403);
         }
 
+        // An external object cache stores transients outside wp_options.
+        Cache::invalidateApi();
+        OutputCache::invalidate();
         $options = $wpdb->get_col($wpdb->prepare(
             "SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s OR option_name LIKE %s",
             $wpdb->esc_like('_transient_' . Constants::TRANSIENT_PREFIX_BASE) . '%',
@@ -1042,7 +1079,7 @@ class Settings {
         $api = new API($this->config);
         $workplaceFailed = false;
         if ($email !== '') {
-            $workplaces = $api->getContacts(1, 0, ['lq' => 'workplaces.mails[ireg]=' . $email]);
+            $workplaces = $api->searchContacts(1, 0, ['lq' => 'workplaces.mails[ireg]=' . $email]);
             $workplaceId = $workplaces['data'][0]['person']['identifier'] ?? null;
             $workplaceFailed = !$this->is_search_list($workplaces)
                 || ($workplaces['data'] && (!is_string($workplaceId) || $workplaceId === ''));
@@ -1059,7 +1096,7 @@ class Settings {
             $queryParts[] = 'contacts.organization.identifier[reg]=^(' . implode('|', $defaultOrgIds) . ')$';
         }
 
-        $response = $api->getPersons(60, 0, ['lq' => implode('&', $queryParts)]);
+        $response = $api->searchPersons(60, 0, ['lq' => implode('&', $queryParts)]);
         $error = __('The FAUdir search failed. Please try again later.', 'rrze-faudir');
         if (!$this->is_search_list($response) || ($workplaceFailed && !$response['data'])) {
             wp_send_json_error($error);

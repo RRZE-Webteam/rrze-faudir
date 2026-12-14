@@ -1,8 +1,10 @@
 <?php
 
+use RRZE\FAUdir\Cache;
 use RRZE\FAUdir\Config;
 use RRZE\FAUdir\Constants;
 use RRZE\FAUdir\CPT;
+use RRZE\FAUdir\OutputCache;
 use RRZE\FAUdir\Settings;
 
 /** Exercise FAUdir admin actions through the WordPress AJAX and Settings API hooks. */
@@ -324,6 +326,42 @@ final class AdminPermissionsTest extends WP_Ajax_UnitTestCase {
             self::assertSame('second', get_transient($key));
         } finally {
             restore_current_blog();
+        }
+    }
+
+    /**
+     * Exercise the real maintenance endpoint with transients outside wp_options.
+     *
+     * @group ms-required
+     */
+    public function testExternalCacheClearRetiresBothGenerationsOnThisBlogOnly(): void {
+        $this->_setRole('administrator');
+        $other = self::factory()->blog->create();
+        $cache = new Cache(Constants::API_BASE_URL);
+        $initial = wp_using_ext_object_cache(true);
+        try {
+            $person = $cache->getTransientKeyForPerson('a123456789');
+            $html = OutputCache::key(['format' => 'card']);
+            set_transient($person, ['name' => 'Cached person'], 300);
+            set_transient($html, 'Cached card', 300);
+            set_transient('unrelated_setting', 'Preserve me', 300);
+            switch_to_blog($other);
+            $otherKey = OutputCache::key(['format' => 'card']);
+            set_transient($otherKey, 'Other site', 300);
+            restore_current_blog();
+
+            self::assertTrue($this->request('clear_cache', ['security' => wp_create_nonce('rrze_faudir_clear_cache')])['success']);
+            self::assertFalse(get_transient($cache->getTransientKeyForPerson('a123456789')));
+            self::assertFalse(get_transient(OutputCache::key(['format' => 'card'])));
+            self::assertSame('Preserve me', get_transient('unrelated_setting'));
+            switch_to_blog($other);
+            try {
+                self::assertSame('Other site', get_transient(OutputCache::key(['format' => 'card'])));
+            } finally {
+                restore_current_blog();
+            }
+        } finally {
+            wp_using_ext_object_cache($initial);
         }
     }
 

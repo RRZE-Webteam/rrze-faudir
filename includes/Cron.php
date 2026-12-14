@@ -113,6 +113,11 @@ final class Cron {
             }
 
             $check = self::get_availability_state($post_id);
+            // Invalidate only on a change of availability, not for each healthy cron record.
+            if (($missing && $check['count'] === 0) || (!$missing && $check['count'] > 0 && $run_id !== '')) {
+                Cache::invalidatePersonLists();
+                OutputCache::invalidate();
+            }
             if (!$missing) {
                 $check['count'] = 0;
                 $check['last_failure_at'] = 0;

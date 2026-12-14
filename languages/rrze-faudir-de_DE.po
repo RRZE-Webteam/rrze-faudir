@@ -141,15 +141,6 @@ msgstr ""
 "Danach können Sie das Importieren alter Kontakteinträge von dort aus wieder "
 "starten."
 
-#: includes/Settings.php:716
-msgid ""
-"All data from FAUdir (e.g. personal entries) are cached separately for up to "
-"3 hours. This function will also reset the FAUdir data."
-msgstr ""
-"Alle Daten aus FAUdir (z. B. persönliche Einträge) werden separat für bis zu "
-"3 Stunden zwischengespeichert. Diese Funktion setzt außerdem die FAUdir-"
-"Daten zurück."
-
 #: includes/Settings.php:923
 msgid "All FAUdir cache entries cleared successfully."
 msgstr "Alle FAUdir-Cache-Einträge wurden erfolgreich gelöscht."
@@ -325,7 +316,7 @@ msgstr "Nach Vereinbarung"
 msgid "Cache Settings"
 msgstr "Cache-Einstellungen"
 
-#: includes/Settings.php:309
+#: includes/Settings.php:312 includes/Settings.php:729
 msgid "Cache Timeout (in minutes)"
 msgstr "Cache Timeout (in Minuten)"
 
@@ -394,21 +385,20 @@ msgstr "Stadt"
 msgid "Clear All Cache"
 msgstr "Alle Caches löschen"
 
-#: includes/Settings.php:711
+#: includes/Settings.php:750
 msgid "Clear Cache Now"
 msgstr "Cache jetzt löschen"
+
+#: includes/Settings.php:753
+msgid "Clears both the output cache and the FAUdir API cache for this site."
+msgstr ""
+"Leert auf dieser Website den Ausgabecache und den Cache für die FAUdir-API."
 
 #: includes/Settings.php:583
 msgid "Click the button below to reset all settings to their default values."
 msgstr ""
 "Klicke auf die Schaltfläche unten, um alle Einstellungen auf die "
 "Standardwerte zurückzusetzen."
-
-#: includes/Settings.php:712
-msgid "Click the button to clear all cached data, including also data cache."
-msgstr ""
-"Klicken Sie auf die Schaltfläche, um alle zwischengespeicherten Daten, "
-"einschließlich des Daten-Caches, zu löschen."
 
 #: includes/Settings.php:683
 msgid ""
@@ -962,6 +952,16 @@ msgstr "Reihenfolge nach Eingabeabfolge der Identifier"
 msgid "IdM coordinator"
 msgstr "IdM Beauftragter"
 
+#. translators: %d: Cache lifetime in minutes for successful person searches with no matches.
+#: includes/Settings.php:770
+#, php-format
+msgid ""
+"If a person search in the WordPress admin area succeeds but finds no "
+"matches, the plugin caches that result for %d minutes."
+msgstr ""
+"Ergibt eine erfolgreich ausgeführte Personensuche im WordPress-Backend keine "
+"Treffer, speichert das Plugin dieses Ergebnis %d Minuten lang."
+
 #: includes/Settings.php:1305
 msgid ""
 "If enabled, additional logging and revision handling is activated. This can "
@@ -1228,10 +1228,6 @@ msgstr "Akademische Titel normalisieren"
 #: includes/Settings.php:408
 msgid "Nothing to display."
 msgstr "Nichts darzustellen."
-
-#: includes/Settings.php:715
-msgid "Notice"
-msgstr "Hinweis"
 
 #: includes/Config.php:182 includes/Contact.php:277
 #: includes/OpeningHours.php:174 templates/org_compact.php:198
@@ -1741,13 +1737,6 @@ msgstr ""
 "Wählen Sie die Organisations-/Ordnerfelder aus, die standardmäßig in "
 "Shortcodes und Blöcken angezeigt werden sollen."
 
-#: includes/Settings.php:707
-#| msgid "Set the cache timeout in minutes (minimum 15 minutes)."
-msgid "Set the output cache timeout in minutes (minimum 15 minutes)."
-msgstr ""
-"Legen Sie das Timeout für den Ausgabecache in Minuten fest (mindestens 15 "
-"Minuten)."
-
 #: includes/Maintenance.php:231
 msgid "Settings"
 msgstr "Einstellungen"
@@ -1901,6 +1890,18 @@ msgstr ""
 msgid "The person could not be published. Please try again."
 msgstr "Die Person konnte nicht veröffentlicht werden. Bitte versuchen Sie es erneut."
 
+#. translators: 1, 2: Minimum and maximum minutes for people and contacts. 3, 4: Minimum and maximum minutes for organizations.
+#: includes/Settings.php:760
+#, php-format
+msgid ""
+"The plugin caches data from the FAUdir API separately. It stores person and "
+"contact data for %1$d–%2$d minutes and organization data for %3$d–%4$d "
+"minutes."
+msgstr ""
+"Das Plugin speichert Daten aus der FAUdir-API separat. Personen- und "
+"Kontaktdaten bleiben %1$d–%2$d Minuten im Cache, Organisationsdaten "
+"%3$d–%4$d Minuten."
+
 #: build/blocks/faudir/index.js:1
 #| msgid "The Preview is loading…"
 msgid "The preview is loading…"
@@ -1947,6 +1948,17 @@ msgid ""
 msgstr ""
 "Dies ist die Organisation, die standardmäßig in Shortcodes und Blöcken "
 "verwendet wird."
+
+#. translators: %d: Minimum output cache lifetime in minutes.
+#: includes/Settings.php:734
+#, php-format
+msgid ""
+"This setting applies only to shortcode and block output (minimum %d "
+"minutes). The plugin renders individual profile pages on every request."
+msgstr ""
+"Diese Einstellung gilt nur für die Ausgabe von Shortcodes und Blöcken "
+"(mindestens %d Minuten). Das Plugin erstellt die Profilseite einer Person "
+"bei jedem Aufruf neu."
 
 #: includes/OpeningHours.php:472 build/blocks/service/index.js:151
 msgid "Thursday"

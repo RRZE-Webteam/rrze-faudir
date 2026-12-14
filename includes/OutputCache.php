@@ -1,0 +1,105 @@
+<?php
+
+declare(strict_types=1);
+
+namespace RRZE\FAUdir;
+
+defined('ABSPATH') || exit;
+
+/** Site-local HTML cache shared by embedded directory shortcodes and blocks. */
+final class OutputCache {
+    private const GENERATION = 'rrze_faudir_output_generation';
+
+    /**
+     * Use the same profile type and taxonomy as the public renderer.
+     *
+     * @param Config $config Current site configuration.
+     */
+    public function __construct(private readonly Config $config) {}
+
+    /** Track changes to rendered data, including media edited outside the profile editor. */
+    public function register_hooks(): void {
+        $type = $this->config->get('person_post_type');
+        $taxonomy = $this->config->get('person_taxonomy');
+        foreach ([
+            "save_post_{$type}", "deleted_post_{$type}", "edited_{$taxonomy}", "delete_{$taxonomy}",
+            'add_option_rrze_faudir_options', 'update_option_rrze_faudir_options', 'delete_option_rrze_faudir_options',
+        ] as $hook) {
+            add_action($hook, [self::class, 'invalidate'], 20, 0);
+        }
+
+        foreach (['added_post_meta', 'updated_post_meta', 'deleted_post_meta'] as $hook) {
+            add_action($hook, [$this, 'metadataChanged'], 10, 3);
+        }
+        add_action('edit_attachment', [$this, 'attachmentChanged']);
+        add_action('delete_attachment', [$this, 'attachmentChanged']);
+        add_action('added_term_relationship', [$this, 'categoryChanged'], 10, 3);
+        add_action('deleted_term_relationships', [$this, 'categoryChanged'], 10, 3);
+    }
+
+    /**
+     * Group equivalent shortcode requests in the current site's active generation.
+     *
+     * @param array $attributes Resolved display fields, language and selection.
+     * @return string WordPress transient key.
+     */
+    public static function key(array $attributes): string {
+        ksort($attributes);
+        return Constants::TRANSIENT_PREFIX_SHORTCODE . md5(wp_json_encode([
+            get_option(self::GENERATION, ''), $attributes,
+        ]));
+    }
+
+    /** Retire all rendered variants on this site without evicting API details or other sites. */
+    public static function invalidate(): void {
+        update_option(self::GENERATION, wp_generate_uuid4(), false);
+    }
+
+    /**
+     * Ignore editorial locks, cron timestamps and other metadata unrelated to the output.
+     *
+     * @param int|array $metaIds Changed metadata row ID or deleted row IDs.
+     * @param int $postId Object whose metadata changed.
+     * @param string $key Metadata key.
+     */
+    public function metadataChanged($metaIds, int $postId, string $key): void {
+        if (in_array($key, ['person_id', 'displayed_contacts', 'canonical_url', '_thumbnail_id'], true)
+            && get_post_type($postId) === $this->config->get('person_post_type')) {
+            self::invalidate();
+        } elseif (in_array($key, ['_wp_attachment_image_alt', '_wp_attachment_metadata', '_wp_attached_file', 'caption'], true)) {
+            $this->attachmentChanged($postId);
+        }
+    }
+
+    /**
+     * Limit media-library invalidation to images used by a published profile.
+     *
+     * @param int $attachmentId Updated attachment, or one about to be removed.
+     */
+    public function attachmentChanged(int $attachmentId): void {
+        $profiles = get_posts([
+            'post_type' => $this->config->get('person_post_type'),
+            'post_status' => 'publish',
+            'meta_key' => '_thumbnail_id',
+            'meta_value' => $attachmentId,
+            'posts_per_page' => 1,
+            'fields' => 'ids',
+        ]);
+        if ($profiles) {
+            self::invalidate();
+        }
+    }
+
+    /**
+     * Invalidate category selections even when assignments change outside a post save.
+     *
+     * @param int $postId Object whose terms changed.
+     * @param int|array $termIds Added or removed term taxonomy IDs.
+     * @param string $taxonomy Taxonomy owning the assignment.
+     */
+    public function categoryChanged(int $postId, $termIds, string $taxonomy): void {
+        if ($taxonomy === $this->config->get('person_taxonomy')) {
+            self::invalidate();
+        }
+    }
+}

@@ -35,6 +35,12 @@ final class Constants {
      */
     public const TRANSIENT_PREFIX_BASE              = 'faudir_';
     public const TRANSIENT_PREFIX_API               = self::TRANSIENT_PREFIX_BASE . 'api_';
+    /** Site-local generation shared by all API transients. */
+    public const OPTION_API_CACHE_GENERATION        = 'rrze_faudir_api_cache_generation';
+    /** Independent generation for the site's person and contact lists. */
+    public const OPTION_PERSON_LIST_GENERATION      = 'rrze_faudir_person_list_generation';
+    /** Valid empty person searches in the administration area expire without jitter. */
+    public const ADMIN_EMPTY_SEARCH_MINUTES         = 5;
     public const TRANSIENT_PREFIX_SHORTCODE         = self::TRANSIENT_PREFIX_BASE . 'shortcode_';
     public const TRANSIENT_KEY_PERSON_PREFIX        = 'person_'; // Note: TRANSIENT_PREFIX_API will be prefixed to this
     public const TRANSIENT_KEY_CONTACT_PREFIX       = 'contact_'; // Note: TRANSIENT_PREFIX_API will be prefixed to this

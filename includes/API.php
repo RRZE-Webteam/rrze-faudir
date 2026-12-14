@@ -118,6 +118,7 @@ class API {
         // A missing detail record has an empty HTTP 404, indistinguishable from a gateway failure.
         // The exact list query gives a positive, paginated answer for both presence and absence.
         $url = trailingslashit($this->baseUrl) . 'persons?limit=1&offset=0&lq=' . rawurlencode('identifier=' . $personId);
+        $detailKey = $this->cache->getTransientKeyForPerson($personId);
         $response = $this->requestJson($url, true);
         if (is_wp_error($response)) {
             return $response;
@@ -126,8 +127,7 @@ class API {
         $records = $response['data'];
         $count = count($records);
         $pagination = $response['pagination'] ?? null;
-        if ($count > 1 || !array_is_list($records) || !is_array($pagination)
-            || !empty($response['errors']) || !empty($response['error']) || ($response['success'] ?? true) === false) {
+        if ($count > 1 || !array_is_list($records) || !is_array($pagination) || $this->hasDirectoryError($response)) {
             return new \WP_Error('faudir_invalid_page', __('FAUdir returned an unexpected search result.', 'rrze-faudir'));
         }
         $expected = ['limit' => 1, 'offset' => 0, 'page' => 1, 'count' => $count, 'total' => $count, 'remaining' => 0];
@@ -138,7 +138,9 @@ class API {
             }
         }
         if ($count === 0) {
-            $this->cache->deletePersonTransient($personId);
+            if ($detailKey !== null) {
+                delete_transient($detailKey);
+            }
             return new \WP_Error(self::PERSON_MISSING, __('FAUdir reports that this person was not found.', 'rrze-faudir'));
         }
 
@@ -150,7 +152,7 @@ class API {
             return new \WP_Error('faudir_invalid_record', __('FAUdir returned an unexpected person record.', 'rrze-faudir'));
         }
         $detailUrl = trailingslashit($this->baseUrl) . 'persons/' . $personId;
-        $this->cache->set($detailUrl, $person, Constants::TRANSIENT_KEY_PERSON_PREFIX . $personId);
+        $this->cache->set($detailUrl, $person, Constants::TRANSIENT_KEY_PERSON_PREFIX . $personId, $detailKey);
         return $person;
     }
     
@@ -180,14 +182,42 @@ class API {
   
     
     
-    /*
-     * Get persons
-     * @param int $limit - Limit the number of contacts to fetch
-     * @param int $offset - Offset the number of contacts to fetch
-     * @param array $params - Additional query parameters
-     * @return array - Array of persons 
+    /**
+     * Read a person list through the regular directory cache.
+     *
+     * @param int $limit Maximum number of matches, or zero to use the default.
+     * @param int $offset Number of matches to skip.
+     * @param array $params Directory filters.
+     * @param bool $retry Try a fallback name or email query if available.
+     * @return array|null Directory response or null on failure.
      */
-     public function getPersons(int $limit = 100, int $offset = 0, array $params = [], bool $retry = true): ?array {
+    public function getPersons(int $limit = 100, int $offset = 0, array $params = [], bool $retry = true): ?array {
+        return $this->queryPersons($limit, $offset, $params, $retry, adminSearch: false);
+    }
+
+    /**
+     * Search for people in the administration area with short-lived empty results.
+     *
+     * @param int $limit Maximum number of matches.
+     * @param int $offset Number of matches to skip.
+     * @param array $params Directory filters.
+     * @return array|null Directory response or null on failure.
+     */
+    public function searchPersons(int $limit, int $offset, array $params): ?array {
+        return $this->queryPersons($limit, $offset, $params, retry: true, adminSearch: true);
+    }
+
+    /**
+     * Keep query encoding and retries consistent across the two person-list caches.
+     *
+     * @param int $limit Maximum number of matches.
+     * @param int $offset Number of matches to skip.
+     * @param array $params Directory filters.
+     * @param bool $retry Whether a fallback query is allowed.
+     * @param bool $adminSearch Use the separate admin search cache.
+     * @return array|null Directory response or null on failure.
+     */
+    private function queryPersons(int $limit, int $offset, array $params, bool $retry, bool $adminSearch): ?array {
         if (!$this->api_key) {
             do_action( 'rrze.log.error', "FAUdir\API (getPersons): API Key missing.");           
             return null;
@@ -229,7 +259,7 @@ class API {
             
         //    do_action( 'rrze.log.info',"FAUdir\API (getPersons): URL= ".$url);
             
-            $response = $this->makeRequest($url, "GET");
+            $response = $this->makeRequest($url, 'GET', adminSearch: $adminSearch);
 
             if ($retry && (empty($response) || empty($response['data']))) {
 
@@ -238,14 +268,14 @@ class API {
                     unset($params['q']);
                     $params['q'] = '^' . trim(($params['givenName'] ?? '')
                             . ' ' . ($params['familyName'] ?? ''));
-                    return $this->getPersons($limit, $offset, $params, false);
+                    return $this->queryPersons($limit, $offset, $params, false, $adminSearch);
                 }
 
                 // Still no match, retry with workplace mail
                 if (!empty($params['email'])) {
                     unset($params['q']);
                     $params['q'] = $params['email'];
-                    return $this->getPersons($limit, $offset, $params, false);
+                    return $this->queryPersons($limit, $offset, $params, false, $adminSearch);
                 }
 
                 // No match found
@@ -266,13 +296,39 @@ class API {
    
     
     /**
-    * Get contacts  
-    * @param int $limit - Limit the number of contacts to fetch
-    * @param int $offset - Offset the number of contacts to fetch
-    * @param array $params - Additional query parameters
-    * @return array - Array of contacts
-    */
+     * Read a contact list through the regular directory cache.
+     *
+     * @param int $limit Maximum number of matches.
+     * @param int $offset Number of matches to skip.
+     * @param array $params Directory filters.
+     * @return array|null Directory response or null on failure.
+     */
     public function getContacts(int $limit = 20, int $offset = 0, array $params = []): ?array {
+        return $this->queryContacts($limit, $offset, $params, adminSearch: false);
+    }
+
+    /**
+     * Look up workplace email addresses for an administrative person search.
+     *
+     * @param int $limit Maximum number of matches.
+     * @param int $offset Number of matches to skip.
+     * @param array $params Directory filters.
+     * @return array|null Directory response or null on failure.
+     */
+    public function searchContacts(int $limit, int $offset, array $params): ?array {
+        return $this->queryContacts($limit, $offset, $params, adminSearch: true);
+    }
+
+    /**
+     * Build the same contact query for ordinary lists and administrative searches.
+     *
+     * @param int $limit Maximum number of matches.
+     * @param int $offset Number of matches to skip.
+     * @param array $params Directory filters.
+     * @param bool $adminSearch Use the separate admin search cache.
+     * @return array|null Directory response or null on failure.
+     */
+    private function queryContacts(int $limit, int $offset, array $params, bool $adminSearch): ?array {
         if (!$this->api_key) {
             do_action('rrze.log.error', "FAUdir\API (getContacts): API Key missing.");
             return null;
@@ -320,7 +376,7 @@ class API {
         }
 
         $url .= $param_uri;
-        $response = $this->makeRequest($url, "GET");
+        $response = $this->makeRequest($url, 'GET', adminSearch: $adminSearch);
         if (!$response) {
             do_action('rrze.log.error', "FAUdir\API (getContacts): No response from server on {$url}.");
             return null;
@@ -417,15 +473,18 @@ class API {
     }
    
     /**
-     * Führt eine HTTP-Anfrage aus.
+     * Read a directory response from the appropriate cache or fetch it over HTTP.
      *
-     * @param string $url Die URL für die Anfrage.
-     * @param string $method Unterstützte HTTP-Methode: GET.
-     * @param array|null $data Zusätzliche URL-Parameter.
-     * @param string|null $cache_key_basis Optionaler Schlüssel für Einzelabfragen.
-     * @return array|null Die JSON-Antwort als Array oder null bei Fehlern.
+     * @param string $url Directory request URL.
+     * @param string $method HTTP method, currently GET only.
+     * @param array|null $data Additional query arguments.
+     * @param string|null $cache_key_basis Optional key for an individual record.
+     * @param bool $adminSearch Isolate administrative queries and briefly cache empty lists.
+     * @return array|null Directory response or null on failure.
      */
-    private function makeRequest(string $url, string $method, ?array $data = null, ?string $cache_key_basis = null): ?array {
+    private function makeRequest(
+        string $url, string $method, ?array $data = null, ?string $cache_key_basis = null, bool $adminSearch = false
+    ): ?array {
         if ($this->api_key === '') {
             do_action( 'rrze.log.error', "FAUdir\API (makeRequest): API Key missing.");
             return null;
@@ -442,28 +501,56 @@ class API {
         }
         
         $url = $this->cache->normalizeUrlForCache($url);
+        if ($adminSearch) {
+            $cache_key_basis = 'admin_search_' . md5($url);
+        }
 
         $cached = $this->cache->get($url, $cache_key_basis);
-        if ($cached !== null) {
+        if ($cached !== null && !$this->hasDirectoryError($cached)) {
             return $cached;
         }
         
-        $decoded = $this->requestJson($url);
+        $key = $this->cache->buildTransientKey($url, $cache_key_basis);
+        $decoded = $this->requestJson($url, $adminSearch);
         if (is_wp_error($decoded)) {
             do_action('rrze.log.error', "FAUdir API: {$url}: " . $decoded->get_error_message());
             return null;
         }
+        if ($this->hasDirectoryError($decoded)) {
+            return null;
+        }
 
-        $this->cache->set($url, $decoded, $cache_key_basis);
+        $lifetime = null;
+        if ($adminSearch) {
+            foreach ($decoded['data'] as $record) {
+                if (!is_array($record) || !$record) {
+                    return null;
+                }
+            }
+            if ($decoded['data'] === []) {
+                $lifetime = Constants::ADMIN_EMPTY_SEARCH_MINUTES * MINUTE_IN_SECONDS;
+            }
+        }
+        $this->cache->set($url, $decoded, $cache_key_basis, $key, $lifetime);
 
         return $decoded;
+    }
+
+    /**
+     * Identify explicit directory errors, including those cached before the upgrade.
+     *
+     * @param array $response Decoded directory response.
+     * @return bool Whether the server reported an error inside a successful HTTP response.
+     */
+    private function hasDirectoryError(array $response): bool {
+        return !empty($response['error']) || !empty($response['errors']) || ($response['success'] ?? true) === false;
     }
 
     /**
      * Fetch an uncached JSON response while retaining transport and HTTP failures.
      *
      * @param string $url Directory endpoint URL.
-     * @param bool $expectPersonList Require a direct response containing a JSON data list.
+     * @param bool $expectPersonList Require a direct response containing a person or contact list.
      * @return array|\WP_Error Decoded data or the cause of the failed lookup.
      */
     private function requestJson(string $url, bool $expectPersonList = false): array|\WP_Error {
@@ -472,7 +559,7 @@ class API {
             'timeout' => self::HTTP_TIMEOUT,
         ];
         if ($expectPersonList) {
-            // A redirect target cannot confirm an exact directory search.
+            // A redirect target cannot confirm the outcome of a directory search.
             $args['redirection'] = 0;
         }
         $response = wp_remote_get($url, $args);

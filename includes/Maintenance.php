@@ -20,7 +20,10 @@ class Maintenance {
         
     }
 
+    /** Register site maintenance, cache invalidation and frontend template hooks. */
     public function register_hooks(): void {
+        (new OutputCache($this->config))->register_hooks();
+
         // Aktivierungshooks
         $file = plugin()->getFile();
         register_activation_hook($file, [$this, 'on_plugin_activation']);

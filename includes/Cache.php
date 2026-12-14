@@ -52,23 +52,45 @@ final class Cache {
         return $rebuilt;
     }
 
+    /**
+     * Retire all API keys for the current site, including keys held in an external object cache.
+     * Previously stored entries expire according to their original lifetime.
+     */
+    public static function invalidateApi(): void {
+        update_option(Constants::OPTION_API_CACHE_GENERATION, wp_generate_uuid4(), false);
+    }
+
+    /** Retire person and contact lists while retaining refreshed details and organization data. */
+    public static function invalidatePersonLists(): void {
+        update_option(Constants::OPTION_PERSON_LIST_GENERATION, wp_generate_uuid4(), false);
+    }
+
+    /**
+     * Build a site-specific transient name, retaining the original keys until the first purge.
+     *
+     * @param string $url Normalized directory request URL.
+     * @param string|null $cache_key_basis Optional record or search key.
+     * @return string Key within the WordPress transient name limit.
+     */
     public function buildTransientKey(string $url, ?string $cache_key_basis = null): string {
+        $generation = (string) get_option(Constants::OPTION_API_CACHE_GENERATION, '');
+        $prefix = $this->transient_prefix . ($generation === '' ? '' : $generation . '_');
+        $resource = untrailingslashit(explode('?', $url, 2)[0]);
+        $base = trailingslashit($this->baseUrl);
+        if ($resource === $base . 'persons' || $resource === $base . 'contacts') {
+            $lists = (string) get_option(Constants::OPTION_PERSON_LIST_GENERATION, '');
+            if ($lists !== '') {
+                $prefix .= 'list_' . $lists . '_';
+            }
+        }
         if ($cache_key_basis === null || $cache_key_basis === '') {
-            $endpoint = $this->deriveEndpointFromUrl($url);
-            return $this->transient_prefix . $endpoint . '_' . md5($url);
+            $safe = $this->deriveEndpointFromUrl($url) . '_' . md5($url);
+        } else {
+            $safe = strtolower($cache_key_basis);
+            $safe = trim(preg_replace('/[^a-z0-9_\-:]/', '_', $safe), '_');
         }
 
-        $safe = strtolower((string) $cache_key_basis);
-        $safe = preg_replace('/[^a-z0-9_\-:]/', '_', $safe);
-        $safe = trim((string) $safe, '_');
-
-        $key = $this->transient_prefix . $safe;
-
-        if (strlen($key) > 172) {
-            $key = $this->transient_prefix . md5($safe);
-        }
-
-        return $key;
+        return $prefix . (strlen($prefix . $safe) > 172 ? md5($safe) : $safe);
     }
 
     public function get(string $url, ?string $cache_key_basis = null): ?array {
@@ -83,18 +105,29 @@ final class Cache {
         return null;
     }
 
-    public function set(string $url, array $data, ?string $cache_key_basis = null): void {
+    /**
+     * Cache a directory response unless a purge retired its key during the HTTP request.
+     *
+     * @param string $url Directory request URL.
+     * @param array $data Decoded response.
+     * @param string|null $cache_key_basis Optional record or search key.
+     * @param string|null $expectedKey Transient name captured before requesting the data.
+     * @param int|null $lifetime Explicit lifetime in seconds, or null for endpoint defaults.
+     */
+    public function set(
+        string $url, array $data, ?string $cache_key_basis = null, ?string $expectedKey = null, ?int $lifetime = null
+    ): void {
         $url = $this->normalizeUrlForCache($url);
-        $endpoint = $this->deriveEndpointFromUrl($url);
-
-        $base_minutes = (int) ($this->transient_times[$endpoint] ?? $this->transient_times['default']);
-        $random_offset = wp_rand(0, $this->transient_jitter_minutes) * 60;
-        $lifetime = ($base_minutes * 60) + $random_offset;
-
         $key = $this->buildTransientKey($url, $cache_key_basis);
+        if ($expectedKey !== null && $expectedKey !== $key) {
+            return;
+        }
+        if ($lifetime === null) {
+            $endpoint = $this->deriveEndpointFromUrl($url);
+            $minutes = $this->transient_times[$endpoint] ?? $this->transient_times['default'];
+            $lifetime = ($minutes + wp_rand(0, $this->transient_jitter_minutes)) * MINUTE_IN_SECONDS;
+        }
         set_transient($key, $data, $lifetime);
-
-       // do_action('rrze.log.info', "FAUdir\Cache (set): Set Transient key {$key}.");
     }
 
     public function deleteByTypeAndId(string $type, string $id): bool {

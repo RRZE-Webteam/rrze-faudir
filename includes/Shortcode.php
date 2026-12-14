@@ -85,46 +85,33 @@ class Shortcode {
         $show = $this->resolve_visible_fields_with_format($atts);
         $atts['show'] = implode(', ', $show);
         unset($atts['hide']);
-        
-        
-      
-        // do_action( 'rrze.log.info',"FAUdir\Shortcode (render): Args.",$atts);
-        // If user is logged in and no-cache option is enabled, always fetch fresh data
-        if (!empty($this->config->get('no_cache_logged_in')) && is_user_logged_in()) {
+
+        if ($this->config->get('no_cache_logged_in') && is_user_logged_in()) {
+            return $this->expandContent($this->fetch_and_render_fau_data($atts));
+        }
+
+        $key = OutputCache::key($atts);
+        $output = get_transient($key);
+        if ($output === false) {
             $output = $this->fetch_and_render_fau_data($atts);
-            $output = do_blocks($output);    
-            $output = do_shortcode(shortcode_unautop($output));
-            return $output;
-        }
-        
-
-        ksort($atts);
-        $cache_key = Constants::TRANSIENT_PREFIX_SHORTCODE . md5(wp_json_encode([
-            $atts, (bool) $this->config->get('show_error_message'),
-        ]));
-        
-        if (!empty($this->config->get('cache_timeout'))) {
-            $cache_timeout = intval($this->config->get('cache_timeout')) * 60;
-        }
-        if ($cache_timeout < Constants::TRANSIENT_DEFAULT_TIMEOUT) {
-            $cache_timeout = Constants::TRANSIENT_DEFAULT_TIMEOUT; //  = 900;
+            $timeout = max(
+                Constants::TRANSIENT_DEFAULT_TIMEOUT,
+                (int) $this->config->get('cache_timeout') * MINUTE_IN_SECONDS
+            );
+            set_transient($key, $output, $timeout);
         }
 
-        // Check if cached data exists
-        $cached_data = get_transient($cache_key);
-        if ($cached_data !== false) {
-            $output = do_blocks($cached_data);  
-            return  do_shortcode(shortcode_unautop($output));
-        }
-        
-        // Fetch and render fresh data
-        $output = $this->fetch_and_render_fau_data($atts);
-       
-        // Cache the rendered output using Transients API
-        set_transient($cache_key, $output, $cache_timeout);
-        $output = do_blocks($output);            
-        return do_shortcode(shortcode_unautop($output));
+        return $this->expandContent($output);
+    }
 
+    /**
+     * Resolve nested blocks and shortcodes per request, including on HTML cache hits.
+     *
+     * @param string $output Rendered template with any nested editor content.
+     * @return string Final frontend HTML.
+     */
+    private function expandContent(string $output): string {
+        return do_shortcode(shortcode_unautop(do_blocks($output)));
     }
 
     /*
@@ -252,9 +239,10 @@ class Shortcode {
      *
      * @param array $atts Normalized shortcode attributes.
      * @param string[] $show_fields Fields to display.
+     * @param bool $standalone Whether the dedicated profile template requested this output.
      * @return string Person markup or the configured empty-result response.
      */
-    public function createPersonOutput(array $atts, array $show_fields): string {
+    public function createPersonOutput(array $atts, array $show_fields, bool $standalone = false): string {
         $args = $this->normalizePersonArgs($atts);
         $args = $this->applyRoleFallback($args);
             
@@ -285,6 +273,7 @@ class Shortcode {
             'show_fields' => $show_fields,
             'format_displayname' => $format_displayname,
             'persons' => $persons,
+            'profile_post_id' => $standalone ? $this->publicProfileId($persons) : 0,
             'url' => $args['url'],
             'role' => $args['role']
         ]);
@@ -412,24 +401,46 @@ class Shortcode {
     
         
     
-    /*
-     * Helper für das Rendering von Personenpages (CPT)
+    /**
+     * Render a single WordPress profile from cached API data and current local fields.
+     * Embedded shortcodes using format="page" still use the regular HTML cache.
+     *
+     * @param string $personId Directory identifier stored on the profile.
+     * @param string[] $showFields Requested profile fields, or the site defaults.
+     * @return string Profile HTML with nested content resolved.
      */
     public function renderPersonPage(string $personId, array $showFields = []): string {
         $atts = [
             'display' => 'person',
             'format' => 'page',
             'identifier' => $personId,
+            'show' => implode(', ', $showFields),
         ];
+        $fields = $this->resolve_visible_fields_with_format($atts);
+        return $this->expandContent($this->createPersonOutput($atts, $fields, true));
+    }
 
-        if (!empty($showFields)) {
-            $atts['show'] = implode(', ', $showFields);
+    /**
+     * Bind page metadata and the featured image to the exact public profile being viewed.
+     *
+     * @param array $persons Directory records after filtering, possibly including errors.
+     * @return int Queried WordPress post ID, or zero when page markup is inappropriate.
+     */
+    private function publicProfileId(array $persons): int {
+        if (count($persons) !== 1 || is_preview() || !is_singular($this->config->get('person_post_type'))) {
+            return 0;
         }
 
-        return $this->render($atts);
+        $post = get_queried_object();
+        if (!$post instanceof \WP_Post || $post->post_status !== 'publish' || $post->post_password !== '') {
+            return 0;
+        }
+
+        $person = reset($persons);
+        $identifier = FaudirUtils::sanitizePersonId((string) get_post_meta($post->ID, 'person_id', true));
+        return $identifier !== null && $identifier === strtolower(trim($person['identifier'] ?? '')) ? $post->ID : 0;
     }
-    
-    
+
     /**
      * Render the requested organization or its configured empty-result response.
      *

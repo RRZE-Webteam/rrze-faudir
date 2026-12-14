@@ -707,8 +707,8 @@ class CPT {
     }
     
     
-    /*
-     * Für AJAX Requests aus dem Block-Editor: Attribute laden (nur Ausgabe, kein Speichern)
+    /**
+     * Return directory attributes to the block editor using the administrative search cache.
      */
     public function fetch_person_attributes() {
         check_ajax_referer('custom_person_nonce', 'nonce');
@@ -721,7 +721,7 @@ class CPT {
 
         $api      = new API($this->config);
         $params   = ['identifier' => $person_faudir_id];
-        $response = $api->getPersons(60, 0, $params);
+        $response = $api->searchPersons(60, 0, $params);
 
         if (is_array($response) && isset($response['data'])) {
             $person = $response['data'][0] ?? null;
@@ -1350,6 +1350,9 @@ class CPT {
             }
         }
 
+        // A list may contain its own copy of this person, independent of the detail cache.
+        Cache::invalidatePersonLists();
+        OutputCache::invalidate();
         $msg = sprintf(
             __('Person data refreshed. Contacts refreshed: %1$d, failed: %2$d.', 'rrze-faudir'),
             $refreshed,

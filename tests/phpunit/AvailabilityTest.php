@@ -6,6 +6,7 @@ use RRZE\FAUdir\API;
 use RRZE\FAUdir\Config;
 use RRZE\FAUdir\Constants;
 use RRZE\FAUdir\Cron;
+use RRZE\FAUdir\OutputCache;
 
 /** Exercises both availability entry points against WordPress with offline HTTP fixtures. */
 final class AvailabilityTest extends WP_Ajax_UnitTestCase {
@@ -217,6 +218,43 @@ final class AvailabilityTest extends WP_Ajax_UnitTestCase {
         $this->assertSame('private', get_post_status($post));
         $this->cron->check_single_post($post, $this->api, 'pass-7');
         $this->assertSame('publish', get_post_status($post));
+    }
+
+    /** A manual refresh keeps the new detail record while expiring stale list results and rendered cards. */
+    public function test_manual_refresh_replaces_details_and_retires_output_and_lists(): void {
+        $post = $this->profile();
+        wp_set_current_user(self::factory()->user->create(['role' => 'administrator']));
+        $query = ['q' => 'Example'];
+        $this->api->getPersons(60, 0, $query);
+        $oldKey = OutputCache::key(['identifier' => self::PERSON]);
+        $this->respond(200, self::page([['givenName' => 'Updated'] + self::RECORD]));
+        $_POST = ['post_id' => $post, 'security' => wp_create_nonce('rrze_faudir_refresh_person_data')];
+        try {
+            $this->_handleAjax('rrze_faudir_refresh_person_data');
+        } catch (WPAjaxDieContinueException $exception) {
+            // The AJAX test harness captures wp_send_json_success().
+        }
+        self::assertTrue(json_decode($this->_last_response, true)['success']);
+        self::assertNotSame($oldKey, OutputCache::key(['identifier' => self::PERSON]));
+        self::assertSame('Updated', $this->api->getPerson(self::PERSON)['givenName']);
+        self::assertCount(2, $this->urls);
+        self::assertSame('Updated', $this->api->getPersons(60, 0, $query)['data'][0]['givenName']);
+        self::assertCount(3, $this->urls);
+    }
+
+    /** Healthy cron checks leave cached HTML intact until the person's availability changes. */
+    public function test_cron_expires_output_on_loss_and_recovery_only(): void {
+        $post = $this->profile();
+        $key = OutputCache::key([]);
+        $this->cron->check_single_post($post, $this->api, 'available');
+        self::assertSame($key, OutputCache::key([]));
+        $this->respond(200, self::page([]));
+        $this->cron->check_single_post($post, $this->api, 'withdrawn');
+        $withdrawn = OutputCache::key([]);
+        self::assertNotSame($key, $withdrawn);
+        $this->respond(200, self::page([self::RECORD]));
+        $this->cron->check_single_post($post, $this->api, 'recovered');
+        self::assertNotSame($withdrawn, OutputCache::key([]));
     }
 
     /** The manual endpoint uses the author's stored identifier and explains the technical failure. */

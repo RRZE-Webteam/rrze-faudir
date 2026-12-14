@@ -15,10 +15,22 @@ if (empty($persons) && !$this->config->get('show_error_message')) {
 <?php
     $normalize_titles = $this->config->get('default_normalize_honorificPrefix');
     $lang = FaudirUtils::getLang();
+    $formatstring = $format_displayname ?? '';
 
-    
-    if (!empty($persons)) { ?>
-        <div class="format-page">
+    if (!empty($persons)) {
+        // Only the singular profile renderer supplies a verified local post ID.
+        $profile = null;
+        if (($profile_post_id ?? 0) > 0 && count($persons) === 1) {
+            $persondata = reset($persons);
+            if (!empty($persondata['identifier']) && !isset($persondata['error'])) {
+                $persondata['postid'] = $profile_post_id;
+                $profile = new Person($persondata);
+            }
+        }
+        $profile_name = $profile?->getRenderedDisplayName($show_fields, $normalize_titles, $formatstring);
+        $is_profile_page = trim(wp_strip_all_tags($profile_name ?? '')) !== '';
+        ?>
+        <div class="format-page"<?php if ($is_profile_page) { ?> itemscope itemtype="https://schema.org/ProfilePage"<?php } ?>>
         <?php foreach ($persons as $persondata) {
             if (isset($persondata['error'])) {
                 if ($this->config->get('show_error_message')) {
@@ -35,13 +47,9 @@ if (empty($persons) && !$this->config->get('show_error_message')) {
                 continue;
             }
 
-            $person = new Person($persondata);
+            $person = $profile ?? new Person($persondata);
             $person->setConfig($this->config);
-            $formatstring = '';
-            if (!empty($format_displayname)) {
-                $formatstring = $format_displayname;
-            }
-            $displayname = $person->getRenderedDisplayName($show_fields, $normalize_titles, $formatstring);
+            $displayname = $profile_name ?? $person->getRenderedDisplayName($show_fields, $normalize_titles, $formatstring);
 
             if (!empty($url) && ($url !== '#')) {
                 $final_url = $url;
@@ -59,19 +67,17 @@ if (empty($persons) && !$this->config->get('show_error_message')) {
                 $workplaces = $contact->getWorkplaces();                    
             }
             $aria_id = $person->getRandomId("section-title-");
+            $image = in_array('image', $show_fields, true) ? $person->getImageData(signature: false) : null;
             ?>
-
-            <section class="format-page-container" aria-labelledby="<?php echo esc_attr($aria_id);?>" itemscope itemtype="https://schema.org/Person">
-                <?php 
-                if (in_array('image', $show_fields, true)) {
-
-                    $image_content = $person->getImage('',false);
-                    if (!empty($image_content)) { ?>
-                       <div class="profile-image-section"> 
-                           <?php echo $image_content;?>
-                       </div>
-                    <?php }
-                } ?>
+            <?php if ($is_profile_page && !empty($image['url'])) { ?>
+                <link itemprop="primaryImageOfPage" href="<?php echo esc_url($image['url']); ?>">
+            <?php } ?>
+            <section class="format-page-container" aria-labelledby="<?php echo esc_attr($aria_id); ?>"<?php if ($is_profile_page) { ?> itemprop="mainEntity"<?php } ?> itemscope itemtype="https://schema.org/Person">
+                <?php if (!empty($image['html'])) { ?>
+                    <div class="profile-image-section">
+                        <?php echo $image['html']; ?>
+                    </div>
+                <?php } ?>
                 <header class="profile-header">
                    <?php 
                     if (!empty($displayname)) {
@@ -86,14 +92,17 @@ if (empty($persons) && !$this->config->get('show_error_message')) {
                         echo '<h1 id="'.esc_attr($aria_id).'">'.$value.'</h1>';
                     }
                     if (!empty($contact) && in_array('organization', $show_fields, true)) {
-                        echo '<p class="organisation_name">'. $contact->getOrganizationName($lang).'</p>';
+                        $organization = $contact->getOrganizationName($lang);
+                        if (trim(wp_strip_all_tags($organization ?? '')) !== '') {
+                            echo '<p class="organisation_name" itemprop="worksFor" itemscope itemtype="https://schema.org/Organization">' . $organization . '</p>';
+                        }
                     }
                     if (!empty($contact) && in_array('jobTitle', $show_fields, true)) {
-                        $jobtitleformat = '#functionlabel#';
-                        if (!empty($this->config->get('jobtitle_format'))) {
-                            $jobtitleformat = $this->config->get('jobtitle_format');
-                        }                           
-                        echo '<p class="jobtitle">'. $contact->getJobTitle($lang,$jobtitleformat).'</p>';
+                        $jobtitleformat = $this->config->get('jobtitle_format') ?: '#functionlabel#';
+                        $jobtitle = trim((string) $contact->getJobTitle($lang, $jobtitleformat));
+                        if ($jobtitle !== '') {
+                            echo '<p class="jobtitle" itemprop="jobTitle">' . esc_html($jobtitle) . '</p>';
+                        }
                     }
                     ?>
                  </header>

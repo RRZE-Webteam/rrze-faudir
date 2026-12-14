@@ -29,16 +29,13 @@ get_header();
         <article id="post-<?php echo $parent_id; ?>" <?php post_class(['post']); ?>>
             <div id="content">
                 <div class="content-container">
-                    <?php 
-                    // Execute the shortcode with the person ID and page format
-                    
-                    $config = new Config();
-                    $opt = $config->getOptions();
-
-                    $showfields = $config->getDefaultFieldlistByFormat('page', 'person');
-
-                    $shortcode = new Shortcode($config);
-                    echo $shortcode->renderPersonPage((string) $person_id, $showfields);         
+                    <?php
+                    if (post_password_required($parent_id)) {
+                        echo get_the_password_form($parent_id);
+                    } else {
+                        $shortcode = new Shortcode(new Config());
+                        echo $shortcode->renderPersonPage($person_id);
+                    }
                     ?>
                 </div>
             </div>

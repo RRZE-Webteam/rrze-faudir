@@ -1238,7 +1238,8 @@ msgstr ""
 msgid "Change history & revisions"
 msgstr ""
 
-#: includes/Settings.php:309
+#: includes/Settings.php:312
+#: includes/Settings.php:729
 msgid "Cache Timeout (in minutes)"
 msgstr ""
 
@@ -1284,10 +1285,6 @@ msgstr ""
 
 #: includes/Settings.php:466
 msgid "Show image caption (Bildunterschrift)"
-msgstr ""
-
-#: includes/Settings.php:715
-msgid "Notice"
 msgstr ""
 
 #: includes/Settings.php
@@ -1465,20 +1462,30 @@ msgstr ""
 msgid "Close"
 msgstr ""
 
-#: includes/Settings.php:707
-msgid "Set the output cache timeout in minutes (minimum 15 minutes)."
+#. translators: %d: Minimum output cache lifetime in minutes.
+#: includes/Settings.php:734
+#, php-format
+msgid "This setting applies only to shortcode and block output (minimum %d minutes). The plugin renders individual profile pages on every request."
 msgstr ""
 
-#: includes/Settings.php:711
+#: includes/Settings.php:750
 msgid "Clear Cache Now"
 msgstr ""
 
-#: includes/Settings.php:712
-msgid "Click the button to clear all cached data, including also data cache."
+#: includes/Settings.php:753
+msgid "Clears both the output cache and the FAUdir API cache for this site."
 msgstr ""
 
-#: includes/Settings.php:716
-msgid "All data from FAUdir (e.g. personal entries) are cached separately for up to 3 hours. This function will also reset the FAUdir data."
+#. translators: 1, 2: Minimum and maximum minutes for people and contacts. 3, 4: Minimum and maximum minutes for organizations.
+#: includes/Settings.php:760
+#, php-format
+msgid "The plugin caches data from the FAUdir API separately. It stores person and contact data for %1$d–%2$d minutes and organization data for %3$d–%4$d minutes."
+msgstr ""
+
+#. translators: %d: Cache lifetime in minutes for successful person searches with no matches.
+#: includes/Settings.php:770
+#, php-format
+msgid "If a person search in the WordPress admin area succeeds but finds no matches, the plugin caches that result for %d minutes."
 msgstr ""
 
 #: includes/Settings.php:728
