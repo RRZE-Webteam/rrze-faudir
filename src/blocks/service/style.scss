@@ -195,10 +195,6 @@
       --faudir-color-links: var(--FAU-Col-FAU-Blau-100, #04316a);
       padding: min(5cqi, 2rem);
       color: var(--FAU-Col-FAU-Schwarz-90, #1a1a1a);
-
-      p > a[target="_blank"]::after {
-        background-image: var(--icon-external-link-fau-blau);
-      }
     }
   }
 }

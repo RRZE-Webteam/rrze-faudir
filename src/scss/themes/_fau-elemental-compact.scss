@@ -184,7 +184,8 @@
                 [aria-hidden] {
                     width: 1rem;
                     height: 1rem;
-                    background: var(--icon-arrow-weiss) center / contain no-repeat;
+                    background: currentColor;
+                    mask: var(--faudir-icon-right) center / contain no-repeat;
                     font-size: 0;
                 }
 

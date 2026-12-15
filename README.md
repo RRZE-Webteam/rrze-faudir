@@ -17,6 +17,7 @@ Plugin zur Darstellung des Personen- und Einrichtungsverzeichnis der FAU in Webs
 
 GNU General Public License (GPL) Version 3
 
+Die Funktionssymbole stammen aus [Google Material Symbols Outlined](https://github.com/google/material-design-icons/tree/10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7/symbols/web) und stehen unter der [Apache-Lizenz 2.0](assets/LICENSE-material-symbols.txt). FAUdir bettet die SVG-Pfade als skalierbare Masken direkt ins CSS ein. Die FAU- und Plattformlogos bleiben eigenständige Grafiken.
 
 ## Documentation
 

@@ -49,6 +49,10 @@
 	span.texticon::before {
 	     mask-image: var(--_icon, var(--faudir-icon-default));
 	}
+	// The map link inside the address already draws its own icon.
+	span.texticon.faumap::before {
+	    content: none;
+	}
 	a::before {
 	   mask-image: var(--_icon, var(--faudir-icon-url));
 
@@ -145,6 +149,12 @@
 	}
      }
      
+}
+
+// Elemental supplies the external link marker's size and position.
+:is(.fau-elemental, .wp-theme-FAU-Elemental) :is(.faudir, .faudir__service) p > a[target="_blank"]::after {
+    background: currentColor;
+    mask: var(--faudir-icon-link-extern) center / contain no-repeat;
 }
 
 // Keep the full mask visible when indicating hover or keyboard focus.

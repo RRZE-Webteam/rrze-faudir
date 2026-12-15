@@ -508,25 +508,25 @@ export default function Edit({ attributes, setAttributes }: EditProps) {
           {hasAnyContact && (
             <section aria-labelledby="contact-h">
               <h3 id="contact-h">{__("Contact", "rrze-faudir")}</h3>
-              <address>
+              <ul className="contact-address icon icon-list list-icons">
                 {phone && isFieldVisible("phone") && (
-                  <p>
+                  <li>
                     <a href={`tel:${phone.replace(/\s+/g, "")}`}>{phone}</a>
-                  </p>
+                  </li>
                 )}
 
                 {mail && isFieldVisible("mail") && (
-                  <p>
+                  <li>
                     <a href={`mailto:${mail}`}>{mail}</a>
-                  </p>
+                  </li>
                 )}
 
                 {url && isFieldVisible("url") && (
-                  <p>
+                  <li>
                     <a href={url}>{url}</a>
-                  </p>
+                  </li>
                 )}
-              </address>
+              </ul>
             </section>
           )}
         </div>
