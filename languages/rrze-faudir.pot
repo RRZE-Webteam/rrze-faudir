@@ -563,6 +563,18 @@ msgstr ""
 msgid "No social media available"
 msgstr ""
 
+#: includes/CPT.php:139
+msgid "The public FAUdir API did not return this person."
+msgstr ""
+
+#: includes/CPT.php:141
+msgid "The profile will be published again automatically when the next check finds this person."
+msgstr ""
+
+#: includes/CPT.php:147
+msgid "Automatically set to private"
+msgstr ""
+
 #: includes/CPT.php:124
 #: includes/CPT.php:126
 #: includes/Settings.php:163

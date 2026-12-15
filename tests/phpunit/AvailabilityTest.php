@@ -170,6 +170,106 @@ final class AvailabilityTest extends WP_Ajax_UnitTestCase {
         $this->assertSame(0, Cron::get_availability_state($post)['last_failure_at']);
     }
 
+    /** Both list views explain a confirmed withdrawal until the next successful match. */
+    public function test_private_profile_explanation_in_both_list_views(): void {
+        $this->_setRole('editor');
+        $post = $this->profile('private');
+        update_post_meta($post, Constants::META_PREV_STATUS, 'publish');
+        $this->respond(200, self::page([]));
+        $this->cron->check_single_post($post, $this->api, 'missing');
+        stick_post($post);
+        set_current_screen('edit-custom_person');
+
+        $states = get_post_states(get_post($post));
+        $this->assertArrayHasKey('sticky', $states);
+        $this->assertSame('private', array_key_last($states));
+        $this->assertStringContainsString('faudir-auto-private', $states['private']);
+        $this->assertStringContainsString('Automatically set to private', $states['private']);
+        $this->assertStringContainsString('The public FAUdir API did not return this person.', $states['private']);
+        $this->assertStringContainsString('The profile will be published again automatically when the next check finds this person.', $states['private']);
+
+        // WordPress omits its own Private label when filtering by private status.
+        $request = $_REQUEST;
+        try {
+            $_REQUEST['post_status'] = 'private';
+            $this->assertSame($states['private'], get_post_states(get_post($post))['private']);
+        } finally {
+            $_REQUEST = $request;
+        }
+        $this->assertSame([self::QUERY], $this->urls);
+
+        $this->respond(200, self::page([self::RECORD]));
+        $this->cron->check_single_post($post, $this->api, 'recovered');
+        $this->assertArrayNotHasKey('private', get_post_states(get_post($post)));
+    }
+
+    /** A legacy failure, outage or check for another person cannot prove a missing record. */
+    public function test_private_profile_explanation_requires_current_evidence(): void {
+        $this->_setRole('editor');
+        $post = $this->profile('private');
+        update_post_meta($post, Constants::META_PREV_STATUS, 'publish');
+        update_post_meta($post, Constants::META_FAILURE_COUNT, 7);
+        $this->respond(503, ['message' => 'Unavailable']);
+        $this->cron->check_single_post($post, $this->api, 'outage');
+        set_current_screen('edit-custom_person');
+        $neutral = get_post_states(get_post($post))['private'];
+        $this->assertStringContainsString('Automatically set to private', $neutral);
+        $this->assertStringContainsString('The profile will be published again automatically when the next check finds this person.', $neutral);
+        $this->assertStringNotContainsString('The public FAUdir API did not return this person.', $neutral);
+
+        $this->respond(200, self::page([]));
+        $this->cron->check_single_post($post, $this->api, 'missing');
+        update_post_meta($post, 'person_id', 'b123456789');
+        $this->assertSame($neutral, get_post_states(get_post($post))['private']);
+    }
+
+    /** Other screens, post types, statuses and users retain WordPress's original labels. */
+    public function test_private_profile_explanation_is_scoped_to_authorized_person_rows(): void {
+        $this->_setRole('editor');
+        set_current_screen('edit-custom_person');
+        $private = $this->profile('private');
+        $label = _x('Private', 'post status');
+        $this->assertSame($label, get_post_states(get_post($private))['private']);
+        foreach (['publish', 'draft'] as $status) {
+            $post = $this->profile($status);
+            update_post_meta($post, Constants::META_PREV_STATUS, 'publish');
+            $this->assertArrayNotHasKey('private', get_post_states(get_post($post)));
+        }
+        $other = self::factory()->post->create(['post_status' => 'private']);
+        update_post_meta($other, Constants::META_PREV_STATUS, 'publish');
+        $this->assertSame($label, get_post_states(get_post($other))['private']);
+
+        update_post_meta($private, Constants::META_PREV_STATUS, 'publish');
+        set_current_screen('custom_person');
+        $this->assertSame($label, get_post_states(get_post($private))['private']);
+        set_current_screen('edit-custom_person');
+        $this->_setRole('subscriber');
+        $this->assertSame($label, get_post_states(get_post($private))['private']);
+        $this->assertSame([], $this->urls);
+    }
+
+    /** Quick Edit renders a replacement list row while the current screen is AJAX. */
+    public function test_quick_edit_preserves_the_automatic_private_explanation(): void {
+        // The plugin test bootstrap does not run wp-admin/admin-ajax.php.
+        require_once ABSPATH . 'wp-admin/includes/ajax-actions.php';
+        add_action('wp_ajax_inline-save', 'wp_ajax_inline_save', 1);
+        $this->_setRole('editor');
+        $post = $this->profile('private');
+        update_post_meta($post, Constants::META_PREV_STATUS, 'publish');
+        $_POST = [
+            'post_ID' => $post, 'post_type' => 'custom_person', 'post_view' => 'list',
+            'screen' => 'edit-custom_person', 'keep_private' => 'private',
+            '_inline_edit' => wp_create_nonce('inlineeditnonce'),
+        ];
+        try {
+            $this->_handleAjax('inline-save');
+        } catch (WPAjaxDieContinueException $exception) {
+            // WordPress ends the Ajax response after rendering the new row.
+        }
+        $this->assertStringContainsString('Automatically set to private', $this->_last_response);
+        $this->assertSame([], $this->urls);
+    }
+
     /** A local publication decision is kept for private, draft and manually changed profiles. */
     public function test_manual_status_is_preserved_and_marked_legacy_profile_recovers(): void {
         $private = $this->profile('private');

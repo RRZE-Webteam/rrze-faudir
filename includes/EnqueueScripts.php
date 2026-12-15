@@ -13,7 +13,7 @@ class EnqueueScripts {
         // Assets global REGISTRIEREN (Frontend + Backend verfügbar, aber noch NICHT geladen)
         add_action('init', [self::class, 'register_shared_assets']);
 
-        // Nur im Backend laden (CPT-Editor & Settings)
+        // Nur im Backend laden (Personenübersicht, Editor & Einstellungen)
         add_action('admin_enqueue_scripts', [self::class, 'enqueue_admin']);
 
         // Nur im Block-Editor laden, und nur für unseren CPT
@@ -131,7 +131,7 @@ class EnqueueScripts {
     }
 
     /**
-     * Load the admin assets and action nonces for the person editor and settings screen.
+     * Style the person list and load the admin assets and nonces for the editor and settings.
      *
      * @param string $hook Current WordPress admin page hook suffix.
      */
@@ -140,6 +140,36 @@ class EnqueueScripts {
 
         $config    = new Config();
         $post_type = $config->get('person_post_type');
+
+        // The list needs only a status label, not the editor script or frontend stylesheet.
+        if ($screen?->id === 'edit-' . $post_type) {
+            wp_add_inline_style('list-tables', <<<'CSS'
+                .column-title .faudir-auto-private {
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 4px;
+                    padding: 1px 5px;
+                    border-radius: 3px;
+                    background: #fcf0cf;
+                    color: #614200;
+                    vertical-align: middle;
+                }
+                .faudir-auto-private .dashicons {
+                    width: 16px;
+                    height: 16px;
+                    font-size: 16px;
+                }
+                .column-title .faudir-auto-private-description {
+                    display: block;
+                    margin-top: 4px;
+                    font-weight: 400;
+                    line-height: 1.45;
+                    color: #50575e;
+                }
+                CSS
+            );
+            return;
+        }
 
         // Settings-Seite erkennen (IDs ggf. anpassen)
         $is_settings =

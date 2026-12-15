@@ -218,6 +218,10 @@ msgstr "Aufsteigend (A→Z)"
 msgid "Assistant professors"
 msgstr "Privatdozentinnen und Privatdozenten"
 
+#: includes/CPT.php:147
+msgid "Automatically set to private"
+msgstr "Automatisch auf privat gestellt"
+
 #: build/blocks/service/index.js:151
 msgid "Available data"
 msgstr "Verfügbare Daten"
@@ -1971,6 +1975,19 @@ msgstr ""
 #| msgid "The Preview is loading…"
 msgid "The preview is loading…"
 msgstr "Die Vorschau wird geladen…"
+
+#: includes/CPT.php:141
+msgid ""
+"The profile will be published again automatically when the next check finds "
+"this person."
+msgstr ""
+"Sobald der Abgleich die Person wiederfindet, wird das Profil automatisch "
+"wieder veröffentlicht."
+
+#: includes/CPT.php:139
+msgid "The public FAUdir API did not return this person."
+msgstr ""
+"Die Person war über die öffentliche FAUdir-Schnittstelle nicht auffindbar."
 
 #: includes/Settings.php
 msgid "The search only finds people with a public FAUdir entry."

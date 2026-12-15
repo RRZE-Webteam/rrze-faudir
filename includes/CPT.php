@@ -43,6 +43,7 @@ class CPT {
         // Save Hook inkl. Migration (nur person_id + displayed_contacts)
         $post_type = $this->config->get('person_post_type');
         add_action("save_post_{$post_type}", [$this, 'save_meta'], 10, 2);
+        add_filter('display_post_states', [$this, 'display_private_reason'], 20, 2);
 
         
         if ($this->isHistoryEnabled()) {
@@ -104,6 +105,49 @@ class CPT {
         
         
 
+    }
+
+    /**
+     * Explain automatic withdrawals in the person list, including its filtered private view.
+     *
+     * @param array $states WordPress status labels keyed by state.
+     * @param \WP_Post $post Post displayed in the current row.
+     * @return array Status labels with the automatic withdrawal explained when applicable.
+     */
+    public function display_private_reason(array $states, \WP_Post $post): array {
+        if ($post->post_type !== $this->config->get('person_post_type')
+            || $post->post_status !== Constants::PERSON_STATUS_ON_MISSING) {
+            return $states;
+        }
+
+        // Quick Edit renders a replacement row without setting the global list screen.
+        $screen = function_exists('get_current_screen') ? get_current_screen() : null;
+        if ($screen?->id !== 'edit-' . $post->post_type && !doing_action('wp_ajax_inline-save')) {
+            return $states;
+        }
+
+        if (get_post_meta($post->ID, Constants::META_PREV_STATUS, true) !== 'publish'
+            || !current_user_can('read_post', $post->ID)) {
+            return $states;
+        }
+
+        // Older withdrawals may have been caused by a technical error. Only a
+        // confirmed empty search for this person ID supports a specific reason.
+        $check = Cron::get_availability_state($post->ID);
+        $description = '';
+        if ($check['person_id'] !== '' && ($check['count'] ?? 0) > 0) {
+            $description = esc_html__('The public FAUdir API did not return this person.', 'rrze-faudir') . ' ';
+        }
+        $description .= esc_html__('The profile will be published again automatically when the next check finds this person.', 'rrze-faudir');
+
+        // Keep the explanation last, after any comma-separated WordPress labels.
+        unset($states['private']);
+        $states['private'] = '<span class="faudir-auto-private">'
+            . '<span class="dashicons dashicons-warning" aria-hidden="true"></span>'
+            . esc_html__('Automatically set to private', 'rrze-faudir')
+            . '</span> <span class="faudir-auto-private-description">' . $description . '</span>';
+
+        return $states;
     }
 
     /*
