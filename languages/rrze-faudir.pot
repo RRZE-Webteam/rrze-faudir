@@ -1288,6 +1288,18 @@ msgid "Show image caption (Bildunterschrift)"
 msgstr ""
 
 #: includes/Settings.php
+msgid "Profile photo layout"
+msgstr ""
+
+#: includes/Settings.php
+msgid "Show uncropped photos on FAU-Elemental profile pages"
+msgstr ""
+
+#: includes/Settings.php
+msgid "Text wraps around the photo on wide screens. On smaller screens the photo appears below the name and position."
+msgstr ""
+
+#: includes/Settings.php
 msgid "The search only finds people with a public FAUdir entry."
 msgstr ""
 

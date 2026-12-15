@@ -23,6 +23,20 @@ Die Funktionssymbole stammen aus [Google Material Symbols Outlined](https://gith
 
 See documenation at https://www.wp.rrze.fau.de
 
+## Profilfotos in FAU-Elemental
+
+Unter **Einstellungen → RRZE FAUdir → Erweitert → Darstellung des Profilfotos** können Administratoren pro Website die Anzeige im Originalseitenverhältnis aktivieren. Die Option ist standardmäßig ausgeschaltet und gilt nur für Einzelprofile mit sichtbarem Foto.
+
+Bei ausgeschalteter Option erscheint das Foto in jeder Profilbreite quadratisch. Unter 392 Pixeln steht es mittig über dem Namen.
+
+Bei eingeschalteter Option bleibt das Foto unbeschnitten. Die Anordnung richtet sich nach der verfügbaren Breite des Profils.
+
+- Unter 480 Pixeln steht das Foto linksbündig unter Name, Einrichtung und Stellenbezeichnung. Danach folgen Kontaktdaten und Text.
+- Von 480 bis unter 768 Pixeln nutzt der Profilkopf die volle Breite. Darunter steht das Foto rechts neben Kontaktdaten und Text.
+- Ab 768 Pixeln steht das Foto rechts neben dem Profilkopf. Der Text fließt um das Foto.
+
+Eingebettete Profile behalten ihre bisherige Darstellung.
+
 ## Einzelprofile und The SEO Framework
 
 FAUdir zeichnet öffentliche Einzelprofile als `ProfilePage` mit einer `Person` aus. Die Bildangaben der Person und der Profilseite verweisen auf das sichtbare Beitragsbild. Suchmaschinen entscheiden selbst, ob sie dieses Bild anzeigen.

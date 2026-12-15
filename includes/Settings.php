@@ -81,6 +81,7 @@ class Settings {
     public function cap_admin(): string   { return 'manage_options'; } // nur Admins
     
 
+    /** Register the settings fields on the pages rendered by each FAUdir tab. */
     private function register_sections_and_fields(): void {
         /* --- Allgemeines --- */
         add_settings_section(
@@ -256,6 +257,13 @@ class Settings {
             'rrze_faudir_redirect_archivpage_uri',
             __('Index page', 'rrze-faudir'),
             [$this, 'render_misc_section_message'],
+            'rrze_faudir_settings_advanced',
+            'rrze_faudir_advanced_uri_section'
+        );
+        add_settings_field(
+            'rrze_faudir_enable_profile_portrait',
+            __('Profile photo layout', 'rrze-faudir'),
+            [$this, 'render_enable_profile_portrait'],
             'rrze_faudir_settings_advanced',
             'rrze_faudir_advanced_uri_section'
         );
@@ -831,6 +839,20 @@ class Settings {
         echo '<p class="description">' . esc_html__('Enter the slug for the person post type.', 'rrze-faudir') . '</p></label>';
     }
 
+    /** Render the site-wide portrait layout opt-in on the Advanced tab. */
+    public function render_enable_profile_portrait(): void {
+        $enabled = (int) $this->config->get('enable_profile_portrait') === 1;
+
+        echo '<input type="hidden" name="rrze_faudir_options[enable_profile_portrait]" value="0">';
+        echo '<label>';
+        echo '<input type="checkbox" name="rrze_faudir_options[enable_profile_portrait]" value="1" aria-describedby="rrze-faudir-portrait-description" ' . checked(true, $enabled, false) . '>';
+        echo ' ' . esc_html__('Show uncropped photos on FAU-Elemental profile pages', 'rrze-faudir');
+        echo '</label>';
+        echo '<p class="description" id="rrze-faudir-portrait-description">';
+        echo esc_html__('Text wraps around the photo on wide screens. On smaller screens the photo appears below the name and position.', 'rrze-faudir');
+        echo '</p>';
+    }
+
     public function render_normalize_honorific_prefix(): void {
         $checked = !empty($this->config->get('default_normalize_honorificPrefix'));
 
@@ -1372,7 +1394,7 @@ class Settings {
             if (isset($new_options['cache_timeout']) && is_scalar($new_options['cache_timeout'])) {
                 $merged['cache_timeout'] = max(Constants::TRANSIENT_CACHE_TIMEOUT, (int) $new_options['cache_timeout']);
             }
-            $checkboxes = ['enable_history'];
+            $checkboxes = ['enable_history', 'enable_profile_portrait'];
         } elseif ($option_page === 'rrze_faudir_general' && current_user_can('edit_posts')) {
             if (isset($new_options['jobtitle_format'])) {
                 $merged['jobtitle_format'] = sanitize_text_field($new_options['jobtitle_format']);

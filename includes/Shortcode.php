@@ -278,6 +278,7 @@ class Shortcode {
             'format_displayname' => wp_strip_all_tags($args['format_displayname']),
             'persons' => $persons,
             'profile_post_id' => $standalone ? $this->publicProfileId($persons) : 0,
+            'use_profile_portrait' => $standalone && (int) $this->config->get('enable_profile_portrait') === 1,
             'url' => $args['url'],
             'role' => $args['role'],
         ];

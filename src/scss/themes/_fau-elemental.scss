@@ -1,22 +1,9 @@
 @use 'fau-elemental-card';
 @use 'fau-elemental-compact';
+@use 'fau-elemental-page';
 @use 'fau-elemental-table';
 
 :is(.fau-elemental, .wp-theme-FAU-Elemental) {
-    // Match Elemental's title spacing only for the main profile without a portrait.
-    .faudir-custom-post .content-container > .faudir > .format-page:has(> .format-page-container > .profile-header:first-child) {
-        margin-block-start: var(--Spacing-10x, 2.5rem);
-
-        @media (width < 768px) {
-            margin-block-start: var(--Spacing-8x, 2rem);
-        }
-
-        // The narrow layout's extra gap separates the name from a preceding photo.
-        > .format-page-container > .profile-header {
-            margin-block-start: 0;
-        }
-    }
-
     .faudir {
         --faudir-compact-color-background: var(--color-FAU, #04316a);
         --faudir-compact-color-text: var(--FAU-Col-FAU-Weiss-100, #fff);

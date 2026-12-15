@@ -68,16 +68,18 @@ if (empty($persons) && !$this->config->get('show_error_message')) {
             }
             $aria_id = $person->getRandomId("section-title-");
             $image = in_array('image', $show_fields, true) ? $person->getImageData(signature: false) : null;
+            $imageSection = !empty($image['html']) ? '<div class="profile-image-section">' . $image['html'] . '</div>' : '';
+            $portraitLayout = !empty($use_profile_portrait) && $imageSection !== '';
+            // The full-width heading precedes the floated portrait on narrow Elemental profiles.
+            $imageAfterHeader = $portraitLayout && FaudirUtils::isFauElemental();
             ?>
             <?php if ($is_profile_page && !empty($image['url'])) { ?>
                 <link itemprop="primaryImageOfPage" href="<?php echo esc_url($image['url']); ?>">
             <?php } ?>
-            <section class="format-page-container" aria-labelledby="<?php echo esc_attr($aria_id); ?>"<?php if ($is_profile_page) { ?> itemprop="mainEntity"<?php } ?> itemscope itemtype="https://schema.org/Person">
-                <?php if (!empty($image['html'])) { ?>
-                    <div class="profile-image-section">
-                        <?php echo $image['html']; ?>
-                    </div>
-                <?php } ?>
+            <section class="format-page-container<?php echo $portraitLayout ? ' is-portrait-layout' : ''; ?>" aria-labelledby="<?php echo esc_attr($aria_id); ?>"<?php if ($is_profile_page) { ?> itemprop="mainEntity"<?php } ?> itemscope itemtype="https://schema.org/Person">
+                <?php if (!$imageAfterHeader) {
+                    echo $imageSection;
+                } ?>
                 <header class="profile-header">
                    <?php 
                     if (!empty($displayname)) {
@@ -106,6 +108,9 @@ if (empty($persons) && !$this->config->get('show_error_message')) {
                     }
                     ?>
                  </header>
+                 <?php if ($imageAfterHeader) {
+                     echo $imageSection;
+                 } ?>
                  <div class="profile-details">   
                     <?php
                     $address = '';

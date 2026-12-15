@@ -141,8 +141,72 @@ final class ProfilePageTest extends WP_UnitTestCase {
         $this->assertProfileImage($html, wp_get_attachment_url($image));
     }
 
-    /** Only an enabled, visible portrait can be the primary image of the page. */
+    /** Simulate a child theme with FAU-Elemental as its parent. */
+    public function elementalTemplate(): string {
+        return 'FAU-Elemental';
+    }
+
+    /**
+     * Verify the reading order and ensure responsive layouts share one image.
+     *
+     * @param string $html Rendered profile with a single featured image.
+     * @param bool $headerFirst Whether the name and position precede the photo.
+     */
+    private function assertPhotoOrder(string $html, bool $headerFirst): void {
+        $document = new DOMDocument();
+        $document->loadHTML($html, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
+        $xpath = new DOMXPath($document);
+        $sections = [];
+        foreach ($xpath->query('//section/*[@class="profile-header" or @class="profile-image-section" or @class="profile-details"]') as $node) {
+            $sections[] = $node->getAttribute('class');
+        }
+        self::assertSame($headerFirst
+            ? ['profile-header', 'profile-image-section', 'profile-details']
+            : ['profile-image-section', 'profile-header', 'profile-details'],
+            $sections
+        );
+        self::assertSame(1, $xpath->query('//section//img')->length);
+    }
+
+    /** The portrait layout is opt-in and limited to the single profile, even for an identical page embed. */
+    public function testPortraitLayoutAppliesOnlyToTheSingleProfile(): void {
+        add_filter('template', [$this, 'elementalTemplate']);
+        $image = $this->portrait('test-image-3.jpg');
+        $default = $this->renderer->renderPersonPage(self::ID);
+        self::assertStringContainsString(wp_get_attachment_url($image), $default);
+        self::assertStringNotContainsString('is-portrait-layout', $default);
+        $this->assertPhotoOrder($default, false);
+
+        (new Config())->setOption('enable_profile_portrait', 1);
+        $html = $this->renderer->renderPersonPage(self::ID);
+        $this->assertPhotoOrder($html, true);
+        $profile = new WP_HTML_Tag_Processor($html);
+        self::assertTrue($profile->next_tag(['class_name' => 'format-page-container']));
+        self::assertTrue($profile->has_class('is-portrait-layout'));
+
+        // The layout is a presentation choice independent of public SEO markup.
+        $GLOBALS['wp_query']->is_preview = true;
+        try {
+            $preview = $this->renderer->renderPersonPage(self::ID);
+            self::assertStringContainsString('is-portrait-layout', $preview);
+            self::assertStringNotContainsString('ProfilePage', $preview);
+            $this->assertPhotoOrder($preview, true);
+        } finally {
+            $GLOBALS['wp_query']->is_preview = false;
+        }
+
+        $embed = do_shortcode('[faudir format="page" identifier="' . self::ID . '"]');
+        self::assertStringContainsString(wp_get_attachment_url($image), $embed);
+        self::assertStringNotContainsString('is-portrait-layout', $embed);
+        $this->assertPhotoOrder($embed, false);
+
+        remove_filter('template', [$this, 'elementalTemplate']);
+        $this->assertPhotoOrder($this->renderer->renderPersonPage(self::ID), false);
+    }
+
+    /** Only a visible image can trigger portrait layout or become the primary image of the page. */
     public function testMissingHiddenAndRemovedImages(): void {
+        (new Config())->setOption('enable_profile_portrait', 1);
         $missing = $this->renderer->renderPersonPage(self::ID);
         $this->portrait('test-image-3.jpg');
         $hidden = $this->renderer->renderPersonPage(self::ID, ['displayname']);
@@ -150,6 +214,7 @@ final class ProfilePageTest extends WP_UnitTestCase {
         $removed = $this->renderer->renderPersonPage(self::ID);
         foreach ([$missing, $hidden, $removed] as $html) {
             self::assertStringContainsString('ProfilePage', $html);
+            self::assertStringNotContainsString('is-portrait-layout', $html);
             self::assertStringNotContainsString('primaryImageOfPage', $html);
             self::assertStringNotContainsString('ImageObject', $html);
             self::assertStringNotContainsString('<img', $html);

@@ -1576,6 +1576,10 @@ msgstr "Profil"
 msgid "Profile page"
 msgstr "Profilseite"
 
+#: includes/Settings.php
+msgid "Profile photo layout"
+msgstr "Darstellung des Profilfotos"
+
 #: includes/Settings.php:204 includes/Settings.php:354
 msgid "Profilpages"
 msgstr "Profilseite"
@@ -1819,6 +1823,10 @@ msgstr "Zeige Bildunterschrift"
 msgid "Show image placeholder"
 msgstr "Zeige Platzhalter (Abkürzung von Personennamen)"
 
+#: includes/Settings.php
+msgid "Show uncropped photos on FAU-Elemental profile pages"
+msgstr "Fotos auf Profilseiten mit FAU-Elemental unbeschnitten anzeigen"
+
 #: includes/Config.php:176 templates/org_compact.php:181
 #: templates/org_default.php:179 templates/person_card.php:182
 #: templates/person_compact.php:230 templates/person_page.php:219
@@ -1889,6 +1897,15 @@ msgstr "Telefon"
 #: build/blocks/faudir/index.js:1 build/blocks/service/index.js:151
 msgid "Text"
 msgstr "Text"
+
+#: includes/Settings.php
+msgid ""
+"Text wraps around the photo on wide screens. On smaller screens the photo "
+"appears below the name and position."
+msgstr ""
+"Auf breiten Bildschirmen fließt der Text um das Foto. Auf kleineren "
+"Bildschirmen erscheint das Foto unter dem Namen und der "
+"Stellenbezeichnung."
 
 #: includes/Settings.php:673
 msgid "The API key is being used from the network installation."

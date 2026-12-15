@@ -1,0 +1,117 @@
+// Only the primary profile on a person detail page uses this layout.
+:is(.fau-elemental, .wp-theme-FAU-Elemental) .faudir-custom-post .content-container > .faudir > .format-page {
+    // Both photo-free profiles and the portrait layout start with the heading.
+    &:has(> .format-page-container > .profile-header:first-child) {
+        margin-block-start: var(--Spacing-10x, 2.5rem);
+
+        @media (width < 768px) {
+            margin-block-start: var(--Spacing-8x, 2rem);
+        }
+    }
+
+    > .format-page-container > .profile-header:first-child {
+        margin-block-start: 0;
+    }
+
+    // The base layout defines square sizes from 392px up. Keep the existing
+    // mobile width and crop just the image, leaving its credit below the square.
+    @container faudir-page-container (width < 392px) {
+        > .format-page-container:not(.is-portrait-layout) > .profile-image-section img {
+            aspect-ratio: 1;
+            object-fit: cover;
+        }
+    }
+
+    > .format-page-container.is-portrait-layout {
+        display: flow-root;
+        overflow-wrap: anywhere;
+
+        > .profile-header {
+            margin-block-end: var(--Spacing-4x, 1rem);
+        }
+
+        > .profile-image-section {
+            width: 100%;
+            height: auto;
+            margin-block-end: var(--Spacing-4x, 1rem);
+
+            figure {
+                width: 100%;
+                min-width: 0;
+            }
+
+            img {
+                width: auto;
+                height: auto;
+                max-width: min(100%, 18.75rem);
+                max-height: 16rem;
+                object-fit: contain;
+            }
+
+            figcaption p {
+                margin-block: var(--Spacing-1x, .25rem);
+            }
+        }
+
+        // Elemental also enables automatic hyphenation on the individual name spans.
+        > .profile-header :is(h1, h1 *) {
+            hyphens: manual;
+            overflow-wrap: anywhere;
+        }
+
+        > .profile-header .namepart {
+            white-space: normal;
+        }
+
+        > .profile-details {
+            grid-template-columns: minmax(0, 1fr);
+        }
+
+        @container faudir-page-container (width < 480px) {
+            > .profile-image-section {
+                text-align: start;
+
+                img {
+                    margin-inline: 0 auto;
+                }
+            }
+        }
+
+        // Float only the photo below the heading so long names keep the full width.
+        // Text regains the full line length as soon as it passes the photo.
+        @container faudir-page-container (min-width: 480px) {
+            --_portrait-width: min(35%, 13.5rem);
+            --_portrait-gap: var(--Spacing-6x, 1.5rem);
+
+            > .profile-image-section {
+                float: inline-end;
+                width: var(--_portrait-width);
+                margin-inline-start: var(--_portrait-gap);
+
+                img {
+                    max-height: 20rem;
+                    margin-inline: auto;
+                }
+            }
+        }
+
+        @container faudir-page-container (min-width: 768px) {
+            --_portrait-width: min(35%, 18.75rem);
+            --_portrait-gap: var(--Spacing-8x, 2rem);
+
+            > .profile-header {
+                float: inline-start;
+                width: calc(100% - var(--_portrait-width) - var(--_portrait-gap));
+            }
+
+            > .profile-image-section img {
+                max-height: 30rem;
+            }
+
+            // Start the details below the heading, alongside the photo.
+            > .profile-details {
+                clear: inline-start;
+            }
+        }
+    }
+}

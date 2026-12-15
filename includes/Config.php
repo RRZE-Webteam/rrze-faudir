@@ -8,7 +8,7 @@ defined('ABSPATH') || exit;
 class Config {
     private string $optionName = 'rrze_faudir_options';
     private array $config = [
-        'version'                           => 17,  // please count this up any time we change the config array
+        'version'                           => 18,  // please count this up any time we change the config array
         'person_slug'                       => 'faudir',
         'redirect_to_canonicals'            => false,
         'redirect_archivpage_uri'           => '',
@@ -25,6 +25,7 @@ class Config {
         'default_visible_bildunterschrift'  => false,
         'default_placeholder_image_with_signature'  => true,
         'default_fallback_displayname'      => true,
+        'enable_profile_portrait'           => false,
         'enable_history'                    => 0,   // History & Revisions for CPT
         'button_link_title'                 => '',
         'default_display_order'     => [
@@ -109,6 +110,7 @@ class Config {
             'default_visible_copyrightmeta',
             'default_visible_bildunterschrift',
             'default_placeholder_image_with_signature',
+            'enable_profile_portrait',
             'enable_history',
             'person_slug',
             'redirect_archivpage_uri',

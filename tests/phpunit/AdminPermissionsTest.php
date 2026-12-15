@@ -365,6 +365,51 @@ final class AdminPermissionsTest extends WP_Ajax_UnitTestCase {
         }
     }
 
+    /** The Advanced form must submit an explicit zero when its portrait checkbox is unchecked. */
+    public function testProfilePortraitCheckboxReflectsSiteSetting(): void {
+        $this->_setRole('administrator');
+        do_action('admin_init');
+        $config = new Config();
+        self::assertFalse($config->get('enable_profile_portrait'));
+
+        foreach ([false, true] as $enabled) {
+            if ($enabled) {
+                $config->setOption('enable_profile_portrait', 1);
+            }
+            ob_start();
+            do_settings_sections('rrze_faudir_settings_advanced');
+            $html = new WP_HTML_Tag_Processor(ob_get_clean());
+            $inputs = [];
+            while ($html->next_tag('input')) {
+                if ($html->get_attribute('name') === 'rrze_faudir_options[enable_profile_portrait]') {
+                    $inputs[] = [
+                        $html->get_attribute('type'),
+                        $html->get_attribute('value'),
+                        $html->get_attribute('checked') !== null,
+                    ];
+                }
+            }
+            self::assertSame([['hidden', '0', false], ['checkbox', '1', $enabled]], $inputs);
+        }
+    }
+
+    /**
+     * Enabling portrait layout on one site leaves the default intact on another.
+     *
+     * @group ms-required
+     */
+    public function testProfilePortraitIsSiteSpecific(): void {
+        $config = new Config();
+        $config->setOption('enable_profile_portrait', 1);
+        switch_to_blog(self::factory()->blog->create());
+        try {
+            self::assertFalse($config->get('enable_profile_portrait'));
+        } finally {
+            restore_current_blog();
+        }
+        self::assertSame(1, $config->get('enable_profile_portrait'));
+    }
+
     /** Verify both form groups on the shared option and a separate programmatic organization write. */
     public function testPartialUpdatesRespectTheVerifiedFormGroup(): void {
         $config = new Config();
@@ -374,6 +419,7 @@ final class AdminPermissionsTest extends WP_Ajax_UnitTestCase {
             'person_slug' => 'staff',
             'cache_timeout' => 77,
             'enable_history' => 1,
+            'enable_profile_portrait' => 1,
             'redirect_archivpage_uri' => '/archive',
             'show_output_fields_person_page' => ['email'],
             'default_organization' => ['name' => 'Example', 'ids' => [], 'orgnr' => ''],
@@ -393,19 +439,24 @@ final class AdminPermissionsTest extends WP_Ajax_UnitTestCase {
             update_option('rrze_faudir_options', [
                 'show_error_message' => 1, 'api_key' => '', 'person_slug' => 'changed',
                 'cache_timeout' => 16, 'enable_history' => 0, 'redirect_archivpage_uri' => '/changed',
-                'version' => 0, 'default_organization' => ['name' => 'Foreign'],
+                'enable_profile_portrait' => 0, 'version' => 0, 'default_organization' => ['name' => 'Foreign'],
             ]);
             $initial['show_error_message'] = 1;
             self::assertSame($initial, $config->getRawOptions());
 
             $GLOBALS['option_page'] = 'rrze_faudir_admin';
-            update_option('rrze_faudir_options', ['api_key' => 'unauthorized']);
+            update_option('rrze_faudir_options', ['api_key' => 'unauthorized', 'enable_profile_portrait' => 0]);
             self::assertSame($initial, $config->getRawOptions());
 
             $this->_setRole('administrator');
             update_option('rrze_faudir_options', ['person_slug' => 'People Here', 'show_error_message' => 0]);
             $initial['person_slug'] = 'people-here';
             self::assertSame($initial, $config->getRawOptions());
+            foreach ([0, 1] as $value) {
+                update_option('rrze_faudir_options', ['enable_profile_portrait' => (string) $value]);
+                $initial['enable_profile_portrait'] = $value;
+                self::assertSame($initial, $config->getRawOptions());
+            }
             update_option('rrze_faudir_options', null);
             self::assertSame($initial, $config->getRawOptions());
             unset($GLOBALS['option_page']);
