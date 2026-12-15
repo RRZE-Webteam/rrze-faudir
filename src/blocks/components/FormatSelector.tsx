@@ -1,104 +1,73 @@
 import { __ } from "@wordpress/i18n";
 import { SelectControl } from "@wordpress/components";
-import apiFetch from "@wordpress/api-fetch";
-import { EditProps, SettingsRESTApi } from "../faudir/types";
-import { useEffect, useMemo, useState } from "@wordpress/element";
+import { useCallback, useEffect } from "@wordpress/element";
+import { compatibleFields, useEditorSettings } from "../faudir/settings";
+import type { EditProps } from "../faudir/types";
 
 interface FormatSelectorProps {
   attributes: EditProps["attributes"];
   setAttributes: EditProps["setAttributes"];
 }
 
+/**
+ * Offer the current display's formats and commit a format and its fields together.
+ *
+ * @param props - Block attributes and their updater.
+ * @returns The format selector for a person or organization.
+ */
 export default function FormatSelector({
   attributes,
   setAttributes,
 }: FormatSelectorProps) {
-  const { selectedFormat = "", display = "person" } = attributes;
-
-  const [availableFormats, setAvailableFormats] = useState<string[]>([]);
-  const [formatTranslation, setFormatTranslation] = useState<
-    Record<string, string>
-  >({});
-
-  useEffect(() => {
-    apiFetch<SettingsRESTApi>({ path: "/wp/v2/settings/rrze_faudir_options" })
-      .then((data) => {
-        const byFormat = data?.avaible_fields_byformat || {};
-        const keys = Object.keys(byFormat);
-
-        const formats =
-          display === "org"
-            ? keys
-                .filter((key) => {
-                  return key.startsWith("org-");
-                })
-                .map((key) => {
-                  return key.replace(/^org-/, "");
-                })
-            : keys.filter((key) => {
-                return !key.startsWith("org-");
-              });
-
-        const uniqueFormats = Array.from(new Set(formats));
-
-        setAvailableFormats(uniqueFormats);
-
-        if (data?.format_names) {
-          setFormatTranslation(data.format_names);
-        } else {
-          setFormatTranslation({});
-        }
-      })
-      .catch((error) => {
-        console.error("Fehler beim Laden der Formate:", error);
-      });
-  }, [display]);
-
-  const getFieldLabel = (format: string): string => {
-    const key = display === "org" ? "org-" + format : format;
-    return formatTranslation[key] || formatTranslation[format] || format;
-  };
-
-  const formatOptions = useMemo(() => {
-    return availableFormats.map((format) => {
-      return {
-        value: format,
-        label: getFieldLabel(format),
-      };
+  const {
+    selectedFormat,
+    selectedFields = [],
+    display = "person",
+  } = attributes;
+  const settings = useEditorSettings();
+  const byFormat = settings?.avaible_fields_byformat;
+  const names = settings?.format_names;
+  const isOrg = display === "org";
+  const options = Object.keys(byFormat ?? {})
+    .filter((key) => key.startsWith("org-") === isOrg)
+    .map((key) => {
+      const value = key.replace(/^org-/, "");
+      return { value, label: names?.[key] || names?.[value] || value };
     });
-  }, [availableFormats, formatTranslation, display]);
 
-  const normalizedSelectedFormat = useMemo(() => {
-    if (selectedFormat && availableFormats.includes(selectedFormat)) {
-      return selectedFormat;
-    }
+  const normalizedFormat =
+    options.find(({ value }) => value === selectedFormat)?.value ??
+    options.find(({ value }) => value === "default")?.value ??
+    options[0]?.value;
 
-    if (availableFormats.includes("default")) {
-      return "default";
-    }
-
-    return availableFormats[0] || "";
-  }, [selectedFormat, availableFormats]);
+  /**
+   * Commit the target format and remove incompatible fields in one block update.
+   *
+   * @param format - Selected or fallback format.
+   */
+  const changeFormat = useCallback(
+    (format: string) => {
+      if (!format || format === selectedFormat) return;
+      const key = isOrg ? `org-${format}` : format;
+      const fields = compatibleFields(selectedFields, byFormat?.[key]);
+      setAttributes({
+        selectedFormat: format,
+        ...(fields !== selectedFields && { selectedFields: fields }),
+      });
+    },
+    [byFormat, isOrg, selectedFields, selectedFormat, setAttributes],
+  );
 
   useEffect(() => {
-    if (
-      normalizedSelectedFormat !== selectedFormat &&
-      normalizedSelectedFormat !== ""
-    ) {
-      setAttributes({ selectedFormat: normalizedSelectedFormat });
-    }
-  }, [normalizedSelectedFormat, selectedFormat, setAttributes]);
-
-  const handleFormatChange = (value: string) => {
-    setAttributes({ selectedFormat: value });
-  };
+    if (normalizedFormat) changeFormat(normalizedFormat);
+  }, [normalizedFormat, changeFormat]);
 
   return (
     <SelectControl
       label={__("Select Format", "rrze-faudir")}
-      value={normalizedSelectedFormat}
-      options={formatOptions}
-      onChange={handleFormatChange}
+      value={normalizedFormat ?? ""}
+      options={options}
+      onChange={changeFormat}
     />
   );
 }

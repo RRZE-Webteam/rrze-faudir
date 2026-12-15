@@ -14,6 +14,7 @@ import { addQueryArgs } from "@wordpress/url";
  * @param signal - Abort signal to cancel the request loop early.
  * @param perPage - Number of items to fetch per page. Defaults to 100.
  * @returns A promise that resolves with an array of all items across all pages.
+ * @throws If a request fails, is cancelled, or a page is missing or malformed.
  */
 export async function fetchAllPages<T>(
   path: string,
@@ -27,59 +28,35 @@ export async function fetchAllPages<T>(
     page: 1,
   });
 
-  const res = (await apiFetch({
+  const res = await apiFetch({
     path: firstPath,
     parse: false,
     signal,
-  })) as unknown as Response;
-
-  if (signal?.aborted) {
-    return [];
+  });
+  signal?.throwIfAborted();
+  const totalPages = Number(res.headers.get("X-WP-TotalPages") ?? 1);
+  const firstPage: unknown = await res.json();
+  if (
+    !Number.isSafeInteger(totalPages) ||
+    totalPages < 0 ||
+    !Array.isArray(firstPage) ||
+    (totalPages > 1 && !firstPage.length)
+  ) {
+    throw new Error("Invalid REST collection response.");
   }
-
-  const header = res.headers.get("X-WP-TotalPages");
-  const parsedTotalPages = header ? Number(header) : 1;
-  const totalPages =
-    Number.isFinite(parsedTotalPages) && parsedTotalPages > 0
-      ? parsedTotalPages
-      : 1;
-
-  const firstPageRaw = await res.json();
-  const firstPage = Array.isArray(firstPageRaw) ? (firstPageRaw as T[]) : [];
   const all: T[] = [...firstPage];
 
   for (let page = 2; page <= totalPages; page += 1) {
-    if (signal?.aborted) {
-      break;
-    }
-
+    signal?.throwIfAborted();
     const pagePath = addQueryArgs(path, { ...query, per_page: perPage, page });
-
-    try {
-      const data = (await apiFetch({
-        path: pagePath,
-        signal,
-      })) as unknown as T[];
-
-      if (Array.isArray(data) && data.length > 0) {
-        all.push(...data);
-      }
-    } catch (e: unknown) {
-      const err = e as {
-        status?: number;
-        code?: string;
-        data?: { status?: number; code?: string };
-      };
-      const status = err?.status ?? err?.data?.status;
-      const code = err?.code ?? err?.data?.code;
-
-      if (status === 400 || code === "invalid_page_number") {
-        break;
-      }
-
-      throw e;
+    // Even a 400 for a page announced by WordPress invalidates the whole list.
+    const data = await apiFetch<T[]>({ path: pagePath, signal });
+    if (!Array.isArray(data) || !data.length) {
+      throw new Error("Missing REST collection page.");
     }
+    all.push(...data);
   }
 
+  signal?.throwIfAborted();
   return all;
 }

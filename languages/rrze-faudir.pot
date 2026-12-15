@@ -1688,6 +1688,30 @@ msgid "FAUdir Preview…"
 msgstr ""
 
 #: build/blocks/faudir/index.js:1
+msgid "Updating…"
+msgstr ""
+
+#: build/blocks/faudir/index.js:1
+msgid "Retry"
+msgstr ""
+
+#: build/blocks/faudir/index.js:1
+msgid "Could not load contacts."
+msgstr ""
+
+#: build/blocks/faudir/index.js:1
+msgid "Could not load categories."
+msgstr ""
+
+#: build/blocks/faudir/index.js:1
+msgid "Select an organization to see a preview."
+msgstr ""
+
+#: build/blocks/faudir/index.js:1
+msgid "Select a person, a category or an organization to see a preview."
+msgstr ""
+
+#: build/blocks/faudir/index.js:1
 msgid "The preview is loading…"
 msgstr ""
 

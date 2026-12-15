@@ -5,17 +5,17 @@ import {
   __experimentalSpacer as Spacer,
   Modal,
   Notice,
+  Spinner,
   Button,
   CheckboxControl,
 } from "@wordpress/components";
 import { useMemo, useState } from "@wordpress/element";
-import { CustomPersonRESTApi } from "../faudir/types";
+import type { EditProps } from "../faudir/types";
+import { usePeople } from "../faudir/directory";
 
 export interface PersonSelectorProps {
-  isLoadingPosts: boolean;
-  posts: CustomPersonRESTApi[];
   selectedPosts: number[];
-  togglePostSelection: (postId: number) => void;
+  setAttributes: EditProps["setAttributes"];
 }
 
 type PostOption = {
@@ -25,13 +25,31 @@ type PostOption = {
 
 type PersonToken = string | { value: string };
 
+/**
+ * Load the shared directory only while the person picker is open.
+ *
+ * @param props - Selected WordPress posts and Gutenberg attribute updater.
+ * @returns The person token field, list dialog or directory status.
+ */
 export default function PersonSelector({
-  isLoadingPosts,
-  posts,
   selectedPosts,
-  togglePostSelection,
+  setAttributes,
 }: PersonSelectorProps) {
+  const { data: posts, isLoading, error, retry } = usePeople();
   const [showModal, setShowModal] = useState(false);
+
+  /**
+   * Store both identifiers atomically, retaining posts without FAUdir metadata.
+   *
+   * @param ids - WordPress IDs in selection order.
+   */
+  function updateSelection(ids: number[]) {
+    const personIds = ids
+      .map((id) => posts.find((post) => post.id === id)?.meta?.person_id)
+      .filter((id): id is string => typeof id === "string" && id !== "");
+
+    setAttributes({ selectedPosts: ids, selectedPersonIds: personIds });
+  }
 
   const postOptions = useMemo((): PostOption[] => {
     const titleCounts = new Map<string, number>();
@@ -106,6 +124,19 @@ export default function PersonSelector({
     });
   }, [postOptions]);
 
+  if (isLoading) return <Spinner />;
+  if (error) {
+    return (
+      <Notice
+        isDismissible={false}
+        status="warning"
+        actions={[{ label: __("Retry", "rrze-faudir"), onClick: retry }]}
+      >
+        {__("Could not load contacts.", "rrze-faudir")}
+      </Notice>
+    );
+  }
+
   return (
     <>
       <Heading level={3}>{__("Select Persons", "rrze-faudir")}</Heading>
@@ -115,7 +146,7 @@ export default function PersonSelector({
         label={__("Type to add persons", "rrze-faudir")}
         value={selectedTitles}
         suggestions={suggestions}
-        disabled={isLoadingPosts || posts.length === 0}
+        disabled={posts.length === 0}
         onChange={(newTokens: PersonToken[]) => {
           const newIds = newTokens
             .map((token) => {
@@ -127,17 +158,10 @@ export default function PersonSelector({
               return typeof id === "number";
             });
 
-          newIds.forEach((id) => {
-            if (!selectedPosts.includes(id)) {
-              togglePostSelection(id);
-            }
-          });
-
-          selectedPosts.forEach((id) => {
-            if (!newIds.includes(id)) {
-              togglePostSelection(id);
-            }
-          });
+          updateSelection([
+            ...selectedPosts.filter((id) => newIds.includes(id)),
+            ...newIds.filter((id) => !selectedPosts.includes(id)),
+          ]);
         }}
       />
 
@@ -147,7 +171,7 @@ export default function PersonSelector({
           onClick={() => {
             setShowModal(true);
           }}
-          disabled={isLoadingPosts || posts.length === 0}
+          disabled={posts.length === 0}
         >
           {__("Or choose by list.", "rrze-faudir")}
         </Button>
@@ -185,7 +209,11 @@ export default function PersonSelector({
                 label={option.label}
                 checked={checked}
                 onChange={() => {
-                  togglePostSelection(option.id);
+                  updateSelection(
+                    checked
+                      ? selectedPosts.filter((id) => id !== option.id)
+                      : [...selectedPosts, option.id],
+                  );
                 }}
               />
             );

@@ -6,6 +6,7 @@ import {
 } from "@wordpress/block-editor";
 import {
   PanelBody,
+  __experimentalHeading as Heading,
   ToolbarGroup,
   ToolbarItem,
   ToolbarButton,
@@ -13,7 +14,6 @@ import {
   __experimentalToggleGroupControl as ToggleGroupControl,
 } from "@wordpress/components";
 import { useState, useEffect } from "@wordpress/element";
-import apiFetch from "@wordpress/api-fetch";
 import { pencil as edit, check, postAuthor, styles } from "@wordpress/icons";
 
 import CustomServerSideRender from "../components/CustomServerSideRender";
@@ -29,23 +29,74 @@ import RoleSelector from "../components/RoleSelector";
 import SortSelector from "../components/SortSelector";
 import PersonIdentifierDetector from "../components/PersonIdentifierDetector";
 
-import {
-  EditProps,
-  WPCategory,
-  CustomPersonParams,
-  CustomPersonRESTApi,
-} from "./types";
-import { getDefaultFields, FaudirSettingsPayload } from "./defaults";
-import { fetchAllPages } from "./helper";
+import type { EditProps } from "./types";
+import { getDefaultFields } from "./defaults";
+import { compatibleFields, getEditorSettings } from "./settings";
 
 import "../../scss/rrze-faudir.scss";
 import "./editor.scss";
 
-export default function Edit({ attributes, setAttributes }: EditProps) {
-  const [categories, setCategories] = useState<WPCategory[]>([]);
-  const [posts, setPosts] = useState<CustomPersonRESTApi[]>([]);
-  const [isLoadingPosts, setIsLoadingPosts] = useState(false);
-  const [isOrg, setIsOrg] = useState(attributes.display === "org");
+/**
+ * Resolve missing defaults once per format, before sending a preview request.
+ * Clearing the last field deliberately must not restore the defaults.
+ *
+ * @param attributes - Current block configuration.
+ * @param setAttributes - Gutenberg attribute updater.
+ * @returns Whether the renderer can use the current field selection.
+ */
+function useFieldsReady(
+  attributes: EditProps["attributes"],
+  setAttributes: EditProps["setAttributes"],
+): boolean {
+  const { display = "person", selectedFormat = "default" } = attributes;
+  const key = display === "org" ? `org-${selectedFormat}` : selectedFormat;
+  const hasFields = Boolean(attributes.selectedFields?.length);
+  const [resolved, setResolved] = useState(hasFields ? key : null);
+
+  useEffect(() => {
+    if (resolved === key) return;
+    if (hasFields) {
+      setResolved(key);
+      return;
+    }
+
+    let active = true;
+    getEditorSettings()
+      .then((settings) => {
+        if (!active) return;
+        const fields = compatibleFields(
+          getDefaultFields(settings, display, selectedFormat),
+          settings.avaible_fields_byformat?.[key],
+        );
+        if (fields.length) setAttributes({ selectedFields: fields });
+        setResolved(key);
+      })
+      .catch(() => {
+        // Preserve the server's fallback when the settings endpoint is unavailable.
+        if (active) setResolved(key);
+      });
+    return () => {
+      active = false;
+    };
+  }, [display, selectedFormat, key, hasFields, resolved, setAttributes]);
+
+  // Once mounted, the renderer can debounce subsequent format changes in place.
+  return hasFields || resolved !== null;
+}
+
+/**
+ * Keep one preview mounted while switching between setup steps and the canvas.
+ *
+ * @param props - Gutenberg block selection and editable attributes.
+ * @returns The FAUdir toolbar, inspector, setup controls and live preview.
+ */
+export default function Edit({
+  attributes,
+  setAttributes,
+  isSelected,
+}: EditProps) {
+  const fieldsReady = useFieldsReady(attributes, setAttributes);
+  const isOrg = attributes.display === "org";
   const [isAppearancePanelOpen, setIsAppearancePanelOpen] =
     useState<boolean>(false);
   const [hasFormatDisplayName, setHasFormatDisplayName] =
@@ -56,144 +107,22 @@ export default function Edit({ attributes, setAttributes }: EditProps) {
   const {
     selectedCategory = "",
     selectedPosts = [],
-    orgnr = "",
     initialSetup,
   } = attributes;
 
+  /** Toggle configuration without changing which data the preview displays. */
   const handleToolbarConfiguration = () => {
-    setAttributes({
-      initialSetup: !initialSetup,
-    });
+    setAttributes({ initialSetup: !initialSetup });
   };
 
-  const handleDisplayToggle = (value: string | number | undefined) => {
-    if (value === "person") {
-      setIsOrg(false);
-    } else {
-      setIsOrg(true);
-    }
+  /**
+   * Update the display type in one step and let Gutenberg handle undo and redo.
+   *
+   * @param organization - Whether the block should show an organization.
+   */
+  const setIsOrg = (organization: boolean) => {
+    setAttributes({ display: organization ? "org" : "person" });
   };
-
-  const togglePostSelection = (postId: number) => {
-    const updatedSelectedPosts = selectedPosts.includes(postId)
-      ? selectedPosts.filter((id) => {
-          return id !== postId;
-        })
-      : [...selectedPosts, postId];
-
-    const updatedPersonIds = updatedSelectedPosts
-      .map((id) => {
-        const post = posts.find((p) => {
-          return p.id === id;
-        });
-        return post?.meta?.person_id || null;
-      })
-      .filter((value): value is string => {
-        return typeof value === "string" && value !== "";
-      });
-
-    setAttributes({
-      selectedPosts: updatedSelectedPosts,
-      selectedPersonIds: updatedPersonIds,
-    });
-  };
-
-  useEffect(() => {
-    setAttributes({
-      display: isOrg ? "org" : "person",
-    });
-  }, [isOrg]);
-
-  useEffect(() => {
-    if (attributes.selectedFields && attributes.selectedFields.length > 0) {
-      return;
-    }
-
-    apiFetch({
-      path: "/wp/v2/settings/rrze_faudir_options",
-    })
-      .then((settings) => {
-        const typedSettings = settings as FaudirSettingsPayload;
-        const display = attributes.display || "person";
-        const format = attributes.selectedFormat || "default";
-
-        const defaultFields = getDefaultFields(typedSettings, display, format);
-
-        if (defaultFields.length > 0) {
-          setAttributes({ selectedFields: defaultFields });
-        }
-      })
-      .catch((error) => {
-        console.error("Error fetching default fields:", error);
-      });
-  }, [attributes.display, attributes.selectedFormat]);
-
-  useEffect(() => {
-    const ac = new AbortController();
-
-    const loadCategories = async () => {
-      try {
-        const cats = await fetchAllPages<WPCategory>(
-          "/wp/v2/custom_taxonomy",
-          {},
-          ac.signal,
-        );
-
-        if (!ac.signal.aborted) {
-          setCategories(cats);
-        }
-      } catch (error) {
-        if (!ac.signal.aborted) {
-          console.error("Error fetching categories:", error);
-        }
-      }
-    };
-
-    loadCategories();
-
-    return () => {
-      ac.abort();
-    };
-  }, []);
-
-  useEffect(() => {
-    const ac = new AbortController();
-    setIsLoadingPosts(true);
-
-    const loadPosts = async () => {
-      try {
-        const query: CustomPersonParams = {
-          _fields: "id,title,meta,post_language",
-          orderby: "title",
-          order: "asc",
-        };
-
-        const allPeople = await fetchAllPages<CustomPersonRESTApi>(
-          "/wp/v2/custom_person",
-          query,
-          ac.signal,
-        );
-
-        if (!ac.signal.aborted) {
-          setPosts(allPeople);
-        }
-      } catch (error) {
-        if (!ac.signal.aborted) {
-          console.error("Error fetching posts:", error);
-        }
-      } finally {
-        if (!ac.signal.aborted) {
-          setIsLoadingPosts(false);
-        }
-      }
-    };
-
-    loadPosts();
-
-    return () => {
-      ac.abort();
-    };
-  }, [selectedCategory, orgnr]);
 
   return (
     <div {...blockProps}>
@@ -253,7 +182,7 @@ export default function Edit({ attributes, setAttributes }: EditProps) {
               "Do you want to output a Person entry or a FAUdir Institution/Folder?",
               "rrze-faudir",
             )}
-            onChange={handleDisplayToggle}
+            onChange={(value) => setIsOrg(value === "org")}
             value={isOrg ? "org" : "person"}
           >
             <ToggleGroupControlOption
@@ -270,10 +199,8 @@ export default function Edit({ attributes, setAttributes }: EditProps) {
             <>
               <hr />
               <PersonSelector
-                isLoadingPosts={isLoadingPosts}
-                posts={posts}
                 selectedPosts={selectedPosts}
-                togglePostSelection={togglePostSelection}
+                setAttributes={setAttributes}
               />
               <hr />
               <PersonIdentifierDetector
@@ -282,7 +209,6 @@ export default function Edit({ attributes, setAttributes }: EditProps) {
               />
               <hr />
               <CategorySelector
-                categories={categories}
                 selectedCategory={selectedCategory}
                 setAttributes={setAttributes}
               />
@@ -352,25 +278,26 @@ export default function Edit({ attributes, setAttributes }: EditProps) {
         )}
       </InspectorControls>
 
-      {!initialSetup ? (
-        <CustomServerSideRender attributes={attributes} />
-      ) : (
+      {initialSetup && (
         <CustomPlaceholder
           attributes={attributes}
           setAttributes={setAttributes}
           isOrg={isOrg}
           setIsOrg={setIsOrg}
-          isLoadingPosts={isLoadingPosts}
-          posts={posts}
-          selectedPosts={selectedPosts}
-          togglePostSelection={togglePostSelection}
-          categories={categories}
           isAppearancePanelOpen={isAppearancePanelOpen}
           setIsAppearancePanelOpen={setIsAppearancePanelOpen}
           setHasFormatDisplayName={setHasFormatDisplayName}
           hasFormatDisplayName={hasFormatDisplayName}
         />
       )}
+      {initialSetup && (
+        <Heading level={2}>{__("Preview", "rrze-faudir")}</Heading>
+      )}
+      <CustomServerSideRender
+        attributes={attributes}
+        fieldsReady={fieldsReady}
+        isSelected={isSelected}
+      />
     </div>
   );
 }

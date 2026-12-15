@@ -4,22 +4,42 @@ import {
   FormTokenField,
   __experimentalHeading as Heading,
   Notice,
+  Spinner,
 } from "@wordpress/components";
-import { WPCategory, EditProps } from "../faudir/types";
+import type { EditProps } from "../faudir/types";
+import { useCategories } from "../faudir/directory";
 
 interface CategorySelectorProps {
-  categories: WPCategory[];
   selectedCategory: string;
   setAttributes: EditProps["setAttributes"];
 }
 
 type CategoryToken = string | { value: string };
 
+/**
+ * Subscribe to category data when this selector is opened.
+ *
+ * @param props - Selected category slugs and Gutenberg attribute updater.
+ * @returns Category token field or loading and retry feedback.
+ */
 export default function CategorySelector({
-  categories,
   selectedCategory,
   setAttributes,
 }: CategorySelectorProps) {
+  const { data: categories, isLoading, error, retry } = useCategories();
+  if (isLoading) return <Spinner />;
+  if (error) {
+    return (
+      <Notice
+        isDismissible={false}
+        status="warning"
+        actions={[{ label: __("Retry", "rrze-faudir"), onClick: retry }]}
+      >
+        {__("Could not load categories.", "rrze-faudir")}
+      </Notice>
+    );
+  }
+
   const categoryOptions = categories.map((category) => {
     return {
       label: decodeEntities(category.name),
@@ -51,6 +71,11 @@ export default function CategorySelector({
     return option.label;
   });
 
+  /**
+   * Save valid slugs and reset individual person selections.
+   *
+   * @param newTokens - Category names from the token field.
+   */
   const onChangeTokenList = (newTokens: CategoryToken[]) => {
     const validatedSlugs = newTokens
       .map((token) => {

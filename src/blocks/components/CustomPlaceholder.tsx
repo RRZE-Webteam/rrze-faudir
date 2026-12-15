@@ -9,10 +9,9 @@ import {
   Panel,
   PanelBody,
 } from "@wordpress/components";
-import { EditProps, WPCategory } from "../faudir/types";
-import PersonSelector, { PersonSelectorProps } from "./PersonSelector";
+import type { EditProps } from "../faudir/types";
+import PersonSelector from "./PersonSelector";
 import CategorySelector from "./CategorySelector";
-import CustomServerSideRender from "./CustomServerSideRender";
 import OrganizationNumberDetector from "./OrganizationNumberDetector";
 import OrganizationIdentifierDetector from "./OrganizationIdentifierDetector";
 import FormatSelector from "./FormatSelector";
@@ -20,44 +19,46 @@ import ShowHideSelector from "./ShowHideSelector";
 import NameFormatSelector from "./NameFormatSelector";
 import PersonIdentifierDetector from "./PersonIdentifierDetector";
 
-interface CustomPlaceholderProps extends PersonSelectorProps {
+interface CustomPlaceholderProps {
   attributes: EditProps["attributes"];
   setAttributes: EditProps["setAttributes"];
   isOrg: boolean;
   setIsOrg: (isOrg: boolean) => void;
-  isLoadingPosts: boolean;
-  categories: WPCategory[];
   isAppearancePanelOpen: boolean;
   setIsAppearancePanelOpen: (isAppearancePanelOpen: boolean) => void;
   setHasFormatDisplayName: (hasFormatDisplayName: boolean) => void;
   hasFormatDisplayName: boolean;
 }
 
+/**
+ * Show data or appearance controls above the persistent block preview.
+ *
+ * @param props - Configuration and navigation for the two setup steps.
+ * @returns The active setup panel.
+ */
 export default function CustomPlaceholder({
   attributes,
   setAttributes,
   isOrg,
   setIsOrg,
-  isLoadingPosts,
-  posts,
-  selectedPosts,
-  togglePostSelection,
-  categories,
   isAppearancePanelOpen,
   setIsAppearancePanelOpen,
   setHasFormatDisplayName,
   hasFormatDisplayName,
 }: CustomPlaceholderProps) {
+  /** Show the appearance controls without closing setup. */
   const onClickChangeAppearance = () => {
     setIsAppearancePanelOpen(true);
   };
 
+  /** Finish setup, keeping the live preview on the canvas. */
   const onClickInitialSetupConfirm = () => {
     setAttributes({
       initialSetup: false,
     });
   };
 
+  /** Return to the contact selection step. */
   const onClickChangeData = () => {
     setIsAppearancePanelOpen(false);
   };
@@ -123,13 +124,10 @@ export default function CustomPlaceholder({
                   >
                     <Spacer paddingTop="1rem" paddingBottom="1.5rem">
                       <PersonSelector
-                        isLoadingPosts={isLoadingPosts}
-                        posts={posts}
-                        selectedPosts={selectedPosts}
-                        togglePostSelection={togglePostSelection}
+                        selectedPosts={attributes.selectedPosts}
+                        setAttributes={setAttributes}
                       />
                       <CategorySelector
-                        categories={categories}
                         selectedCategory={attributes.selectedCategory}
                         setAttributes={setAttributes}
                       />
@@ -202,13 +200,6 @@ export default function CustomPlaceholder({
               {__("Step 2: Change Appearance", "rrze-faudir")}
             </Button>
           </Spacer>
-
-          <hr />
-
-          <Spacer paddingTop="1rem" paddingBottom="1.5rem">
-            <Heading level={2}>{__("Preview", "rrze-faudir")}</Heading>
-            <CustomServerSideRender attributes={attributes} />
-          </Spacer>
         </div>
       ) : (
         <div>
@@ -243,13 +234,6 @@ export default function CustomPlaceholder({
             <Button variant="primary" onClick={onClickInitialSetupConfirm}>
               {__("Finish initial setup", "rrze-faudir")}
             </Button>
-
-            <hr />
-
-            <Spacer paddingTop="1rem" paddingBottom="1.5rem">
-              <Heading level={2}>{__("Preview", "rrze-faudir")}</Heading>
-              <CustomServerSideRender attributes={attributes} />
-            </Spacer>
           </Spacer>
         </div>
       )}

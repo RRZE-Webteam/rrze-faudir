@@ -1,10 +1,32 @@
-// most styles are loaded from the frontend Stylesheet. This is just used, to prevent clicking on links
+// Prevent navigation from the editor preview.
 .faudir {
+  pointer-events: none !important;
+  cursor: not-allowed !important;
+
   a,
   button {
     pointer-events: none;
     cursor: not-allowed;
   }
-  pointer-events: none !important;
-  cursor: not-allowed !important;
+}
+
+.rrze-faudir-preview-deferred {
+  min-height: 10rem;
+}
+
+.rrze-faudir-preview-refresh {
+  position: relative;
+
+  > [role="status"] {
+    position: absolute;
+    inset-block-start: 0.5rem;
+    inset-inline-end: 0.5rem;
+    padding: 0.25rem 0.5rem;
+    background: #fff;
+    color: #1e1e1e;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
+    font-size: 13px;
+    line-height: 1.5;
+    pointer-events: none;
+  }
 }

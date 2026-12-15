@@ -4,6 +4,7 @@ import apiFetch from "@wordpress/api-fetch";
 import ServerSideRender from "@wordpress/server-side-render";
 import ShowHideSelector from "../../src/blocks/components/ShowHideSelector";
 import CustomServerSideRender from "../../src/blocks/components/CustomServerSideRender";
+import { resetEditorSettings } from "../../src/blocks/faudir/settings";
 
 jest.mock("@wordpress/api-fetch", () => jest.fn());
 jest.mock("@wordpress/server-side-render", () => jest.fn(() => null));
@@ -25,6 +26,10 @@ function CardEditor({ display, selectedFormat }) {
   const [attributes, update] = useState({
     display,
     selectedFormat,
+    selectedPosts: display === "person" ? [12] : [],
+    orgid: display === "org" ? "6f44f3fb31" : "",
+    selectedPersonIds: [],
+    identifier: "",
     selectedFields: ["image", "displayname"],
     cardLayout: "grid",
     roundImage: false,
@@ -91,6 +96,7 @@ beforeEach(() => {
 /** Unmount React effects and isolate subsequent tests from recorded requests. */
 afterEach(() => {
   act(() => root.unmount());
+  resetEditorSettings();
   container.remove();
   globalThis.IS_REACT_ACT_ENVIRONMENT = previousActEnvironment;
   jest.clearAllMocks();

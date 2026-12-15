@@ -527,6 +527,14 @@ msgstr ""
 "(keine gültige UnivIS Id oder keine gültige Kombination aus E-Mail, Vorname "
 "und Nachname)"
 
+#: build/blocks/faudir/index.js:1
+msgid "Could not load categories."
+msgstr "Kategorien konnten nicht geladen werden."
+
+#: build/blocks/faudir/index.js:1
+msgid "Could not load contacts."
+msgstr "Kontakte konnten nicht geladen werden."
+
 #: includes/REST.php:99
 msgid "Could not resolve an orgid from the provided orgnr."
 msgstr ""
@@ -1596,6 +1604,10 @@ msgstr "Auf Standardwerte zurücksetzen"
 msgid "Retired professors"
 msgstr "Professoren im Ruhestand"
 
+#: build/blocks/faudir/index.js:1
+msgid "Retry"
+msgstr "Erneut versuchen"
+
 #: includes/CPT.php:489
 msgid "Revisions"
 msgstr "Versionen"
@@ -1692,6 +1704,14 @@ msgstr "FAUdir wird durchsucht…"
 #: includes/Config.php:210
 msgid "Secretary"
 msgstr "Sekretariat"
+
+#: build/blocks/faudir/index.js:1
+msgid "Select a person, a category or an organization to see a preview."
+msgstr "Wählen Sie für die Vorschau eine Person, eine Kategorie oder eine Organisation aus."
+
+#: build/blocks/faudir/index.js:1
+msgid "Select an organization to see a preview."
+msgstr "Wählen Sie für die Vorschau eine Organisation aus."
 
 #: build/blocks/faudir/index.js:1
 msgid "Select Categories"
@@ -2061,6 +2081,10 @@ msgstr ""
 #: includes/CPT.php:1246
 msgid "Update Person-Data from FAUdir"
 msgstr "Personendaten aus FAUdir aktualisieren"
+
+#: build/blocks/faudir/index.js:1
+msgid "Updating…"
+msgstr "Wird aktualisiert …"
 
 #: includes/Config.php:140 includes/Config.php:172 includes/Contact.php:252
 #: includes/Organization.php:262 templates/org_compact.php:140
