@@ -347,6 +347,10 @@ msgid "Card"
 msgstr "Visitenkarte"
 
 #: build/blocks/faudir/index.js:1
+msgid "Card layout"
+msgstr "Kartenlayout"
+
+#: build/blocks/faudir/index.js:1
 msgid "Change display format"
 msgstr "Anzeigeformat ändern"
 
@@ -910,6 +914,10 @@ msgstr "Allgemeine Einstellungen"
 msgid "Given Name"
 msgstr "Vorname"
 
+#: build/blocks/faudir/index.js:1
+msgid "Grid"
+msgstr "Raster"
+
 #: includes/Settings.php:619
 msgid "Handle error messages for invalid contact entries."
 msgstr "Fehlermeldungen für ungültige Kontakteinträge behandeln."
@@ -937,6 +945,10 @@ msgstr "Die Änderungshistorie ist deaktiviert."
 #: includes/Config.php:200
 msgid "Honorary professors"
 msgstr "Honorarprofessor"
+
+#: build/blocks/faudir/index.js:1
+msgid "Horizontal"
+msgstr "Horizontal"
 
 #. Plugin URI of the plugin
 #: rrze-faudir.php
@@ -1593,6 +1605,10 @@ msgstr "Versionen"
 #: build/blocks/faudir/index.js:1
 msgid "Room"
 msgstr "Zimmer"
+
+#: build/blocks/faudir/index.js:1
+msgid "Round profile image"
+msgstr "Rundes Profilbild"
 
 #. Plugin Name of the plugin
 #: rrze-faudir.php includes/Settings.php:43

@@ -158,25 +158,47 @@
     }
   }
 
-  .is-style-dark
-    article.rrze-elements-blocks_service_card
+  .wp-block-group.is-style-dark article.rrze-elements-blocks_service_card {
+    // The transparent text area must never overlap the image when stacked.
+    row-gap: var(--Spacing-6x, 1.5rem);
+
     > .rrze-elements-blocks_service__information_card {
-    --faudir-icon-color: var(--FAU-Col-FAU-Weiss-100, #fff);
-    --faudir-icon-color-hover: var(--FAU-Col-FAU-Weiss-100, #fff);
-    --faudir-icon_background-color: transparent;
-    --faudir-icon-background-color-hover: transparent;
+      --faudir-icon-color: var(--faudir-color-links);
+      --faudir-icon-color-hover: var(--faudir-icon-color);
+      --faudir-icon_background-color: transparent;
+      --faudir-icon-background-color-hover: transparent;
 
-    background-color: var(--FAU-Col-FAU-Blau-100, #04316a);
-    color: var(--FAU-Col-FAU-Weiss-100, #fff);
+      :is(p, address, ul) {
+        color: inherit;
+      }
 
-    h2,
-    p,
-    a,
-    a:visited,
-    a:hover,
-    a:focus,
-    a:active {
-      color: inherit;
+      :is(h2, h3, a),
+      a:is(:visited, :hover, :focus, :active) {
+        color: var(--faudir-color-links);
+      }
+
+      a:focus-visible {
+        outline: 2px solid currentcolor;
+        outline-offset: 2px;
+      }
+    }
+
+    &:not(.no_image) > .rrze-elements-blocks_service__information_card {
+      --faudir-color-links: var(--FAU-Col-FAU-Weiss-100, #fff);
+      margin: 0;
+      padding: 0;
+      background-color: transparent;
+      color: var(--faudir-color-links);
+    }
+
+    &.no_image > .rrze-elements-blocks_service__information_card {
+      --faudir-color-links: var(--FAU-Col-FAU-Blau-100, #04316a);
+      padding: min(5cqi, 2rem);
+      color: var(--FAU-Col-FAU-Schwarz-90, #1a1a1a);
+
+      p > a[target="_blank"]::after {
+        background-image: var(--icon-external-link-fau-blau);
+      }
     }
   }
 }

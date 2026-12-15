@@ -5,6 +5,8 @@ export interface FaudirBlockAttributes extends Record<string, unknown> {
   selectedPosts: number[];
   selectedPersonIds: string[];
   selectedFormat: string;
+  cardLayout: "grid" | "horizontal";
+  roundImage: boolean;
   selectedFields: string[];
   role: string;
   orgnr: string;
@@ -39,6 +41,7 @@ export interface WPCategory {
 }
 
 export interface SettingsRESTApi {
+  is_fau_elemental: boolean;
   show_output_fields_person_default: string[];
   show_output_fields_person_page: string[];
   show_output_fields_org_default: string[];

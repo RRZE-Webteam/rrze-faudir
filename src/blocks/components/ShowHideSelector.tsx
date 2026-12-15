@@ -1,5 +1,5 @@
 import { useState, useEffect } from "@wordpress/element";
-import { CheckboxControl } from "@wordpress/components";
+import { CheckboxControl, SelectControl } from "@wordpress/components";
 import { __ } from "@wordpress/i18n";
 import apiFetch from "@wordpress/api-fetch";
 import { EditProps, SettingsRESTApi } from "../faudir/types";
@@ -13,6 +13,12 @@ interface ShowHideSelectorProps {
 const arraysEqual = (a: string[], b: string[]) =>
   a.length === b.length && a.every((v, i) => v === b[i]);
 
+/**
+ * Share field selection and FAU-Elemental card options between setup and the inspector.
+ *
+ * @param props - Block attributes, their updater and the name-format availability callback.
+ * @returns The controls supported by the selected format and active theme.
+ */
 export default function ShowHideSelector({
   attributes,
   setAttributes,
@@ -21,9 +27,10 @@ export default function ShowHideSelector({
   const {
     selectedFormat = "default",
     selectedFields = [],
-    display,
+    display = "person",
   } = attributes;
 
+  const [isFauElemental, setIsFauElemental] = useState(false);
   const [availableFields, setAvailableFields] = useState<string[]>([]);
   const [shownFields, setShownFields] = useState<string[]>(selectedFields);
   const [translatableFields, setTranslatableFields] = useState<
@@ -50,6 +57,7 @@ export default function ShowHideSelector({
         const fieldsForFormat =
           data?.avaible_fields_byformat?.[formatKey] || [];
 
+        setIsFauElemental(data.is_fau_elemental === true);
         setAvailableFields(fieldsForFormat);
 
         setHasFormatDisplayName(fieldsForFormat.includes("format_displayname"));
@@ -109,6 +117,25 @@ export default function ShowHideSelector({
 
   return (
     <div>
+      {isFauElemental && display === "person" && selectedFormat === "card" && (
+        <>
+          <SelectControl
+            label={__("Card layout", "rrze-faudir")}
+            value={attributes.cardLayout}
+            options={[
+              { label: __("Grid", "rrze-faudir"), value: "grid" },
+              { label: __("Horizontal", "rrze-faudir"), value: "horizontal" },
+            ]}
+            onChange={(cardLayout) => setAttributes({ cardLayout })}
+          />
+          <CheckboxControl
+            label={__("Round profile image", "rrze-faudir")}
+            checked={attributes.roundImage}
+            disabled={!isChecked("image")}
+            onChange={(roundImage) => setAttributes({ roundImage })}
+          />
+        </>
+      )}
       <h4>{__("Select fields", "rrze-faudir")}</h4>
 
       {fieldsToDisplay.map((field) => (

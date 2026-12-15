@@ -6,6 +6,8 @@ interface AttributesV1 extends Record<string, unknown> {
   selectedPosts: (string | number)[];
   selectedPersonIds: string[];
   selectedFormat: string;
+  cardLayout?: FaudirBlockAttributes["cardLayout"];
+  roundImage?: boolean;
   selectedFields: string[];
   role: string;
   orgnr: string;
@@ -32,7 +34,7 @@ function isLegacyPostId(value: unknown): boolean {
 }
 
 /**
- * Normalize legacy fields while retaining settings written by newer editors.
+ * Normalize legacy fields while retaining card preferences written by newer editors.
  *
  * @param attributes - Attributes parsed with the historical block schema.
  * @returns Current attributes suitable for the next editor save.
@@ -42,6 +44,8 @@ function migrateV2_2_11(
 ): FaudirBlockAttributes {
   const previousAttributes = attributes as AttributesV1;
   const hasModernSettings =
+    previousAttributes.cardLayout !== undefined ||
+    previousAttributes.roundImage !== undefined ||
     previousAttributes.display !== undefined ||
     previousAttributes.orgid !== undefined ||
     previousAttributes.order !== undefined;
@@ -56,6 +60,8 @@ function migrateV2_2_11(
       previousAttributes.selectedFormat === "kompakt"
         ? "compact"
         : previousAttributes.selectedFormat,
+    cardLayout: previousAttributes.cardLayout ?? "grid",
+    roundImage: previousAttributes.roundImage ?? false,
     initialSetup: previousAttributes.initialSetup ?? hasModernSettings,
     order: previousAttributes.order ?? "asc",
     display: previousAttributes.display ?? "person",
@@ -119,6 +125,8 @@ const deprecated: BlockDeprecation<FaudirBlockAttributes>[] = [
         default: "",
       },
       // Gutenberg only passes fields declared here to the migration.
+      cardLayout: { type: "string", enum: ["grid", "horizontal"] },
+      roundImage: { type: "boolean" },
       initialSetup: { type: "boolean" },
       display: { type: "string", enum: ["person", "org"] },
       orgid: { type: "string" },

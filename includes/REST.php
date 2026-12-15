@@ -129,12 +129,13 @@ class REST {
    }
 
     /**
-     * Callback für die Settings-Route: gibt Einstellungsdaten zurück.
-     * Eingabe: keine (Request wird nicht benötigt).
-     * Rückgabe: array mit Optionen/Feldern/Rollen.
+     * Supply the block editor with available fields, defaults and theme support.
+     *
+     * @return array Public display options for the current editor.
      */
     public function get_settings_payload(): array {
         return [
+            'is_fau_elemental'                  => FaudirUtils::isFauElemental(),
             'show_output_fields_person_default' => $this->config->getDefaultFieldlistByFormat('default', 'person'),
             'show_output_fields_person_page'    => $this->config->getDefaultFieldlistByFormat('page', 'person'),
             'show_output_fields_org_default'    => $this->config->getDefaultFieldlistByFormat('default', 'org'),

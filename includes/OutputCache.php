@@ -38,16 +38,16 @@ final class OutputCache {
     }
 
     /**
-     * Separate variants that change rendered links, including the localized FAU-Elemental action.
+     * Separate cached links and theme-specific person templates, including their localized text.
      *
      * @param array $attributes Resolved display fields, language and selection.
      * @return string WordPress transient key.
      */
     public static function key(array $attributes): string {
         if (($attributes['display'] ?? 'person') === 'person'
-            && ($attributes['format'] ?? '') === 'compact'
+            && in_array($attributes['format'] ?? '', ['compact', 'card'], true)
             && FaudirUtils::isFauElemental()) {
-            $attributes['elemental_profile_link'] = get_locale();
+            $attributes['elemental_person_template'] = get_locale();
         }
         ksort($attributes);
         return Constants::TRANSIENT_PREFIX_SHORTCODE . md5(wp_json_encode([

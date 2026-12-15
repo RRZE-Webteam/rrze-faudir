@@ -8,6 +8,12 @@ interface CustomServerSideRenderProps {
   attributes: EditProps["attributes"];
 }
 
+/**
+ * Refresh the setup and editor previews when display or selection options change.
+ *
+ * @param props - Block attributes sent to the WordPress renderer.
+ * @returns The server-rendered FAUdir preview.
+ */
 export default function CustomServerSideRender({
   attributes,
 }: CustomServerSideRenderProps) {
@@ -22,6 +28,8 @@ export default function CustomServerSideRender({
     attributes.orgnr,
     attributes.orgid,
     attributes.selectedFormat,
+    attributes.cardLayout,
+    attributes.roundImage,
     attributes.selectedFields,
     attributes.selectedCategory,
     attributes.selectedPosts,
@@ -43,6 +51,8 @@ export default function CustomServerSideRender({
         orgnr: attributes.orgnr,
         orgid: attributes.orgid,
         selectedFormat: attributes.selectedFormat,
+        cardLayout: attributes.cardLayout,
+        roundImage: attributes.roundImage,
         selectedFields: attributes.selectedFields,
         selectedCategory: attributes.selectedCategory,
         selectedPosts: attributes.selectedPosts,

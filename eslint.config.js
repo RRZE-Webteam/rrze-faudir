@@ -17,6 +17,15 @@ module.exports = [
   },
   js.configs.recommended,
   {
+    files: ["tests/js/**/*.test.js"],
+    languageOptions: {
+      globals: { ...globals.browser, ...globals.jest },
+      parserOptions: { ecmaFeatures: { jsx: true } },
+    },
+    plugins: { react: reactPlugin },
+    rules: { "react/jsx-uses-vars": "error" },
+  },
+  {
     files: ["src/**/*.{js,jsx,ts,tsx}"],
     languageOptions: {
       ecmaVersion: "latest",

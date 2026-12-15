@@ -13,6 +13,7 @@ if (empty($persons) && !$this->config->get('show_error_message')) {
 <div class="faudir">
 <?php
 $lang = FaudirUtils::getLang();
+$isElemental = FaudirUtils::isFauElemental();
 $normalize_titles = $this->config->get('default_normalize_honorificPrefix');
 
 if (!empty($persons)) {
@@ -92,17 +93,21 @@ if (!empty($persons)) {
                         echo '<h1 id="' . esc_attr($aria_id) . '">' . $value . '</h1>';
                     }
 
+                    $organizationHtml = '';
                     if (!empty($contact) && in_array('organization', $show_fields, true)) {
-                        echo '<p class="organisation_name">' . $contact->getOrganizationName($lang) . '</p>';
+                        $organizationHtml = '<p class="organisation_name">' . $contact->getOrganizationName($lang) . '</p>';
                     }
 
+                    $jobTitleHtml = '';
                     if (!empty($contact) && in_array('jobTitle', $show_fields, true)) {
                         $jobtitleformat = '#functionlabel#';
                         if (!empty($this->config->get('jobtitle_format'))) {
                             $jobtitleformat = $this->config->get('jobtitle_format');
                         }
-                        echo '<p class="jobtitle">' . esc_html($contact->getJobTitle($lang, $jobtitleformat)) . '</p>';
+                        $jobTitleHtml = '<p class="jobtitle">' . esc_html($contact->getJobTitle($lang, $jobtitleformat)) . '</p>';
                     }
+                    // Keep the spoken order in sync with each theme's visual order.
+                    echo $isElemental ? $jobTitleHtml . $organizationHtml : $organizationHtml . $jobTitleHtml;
                     ?>
                 </header>
 
@@ -166,39 +171,30 @@ if (!empty($persons)) {
                             $contactlist .= '<li class="url listcontent">' . implode('<br>', $items) . '</li>';
                         }
                     }
+                    $iconsHtml = '';
                     if (!empty($contactlist)) {
-                        echo '<div class="profile-contact icon icon-list">';
-                        echo '<h2 class="screen-reader-text">' . esc_html__('Contact', 'rrze-faudir') . '</h2>';
-                        echo '<ul class="list-icons">';
-                        echo $contactlist;
-                        echo '</ul>';
-                        echo '</div>';
+                        $iconsHtml = '<div class="profile-contact icon icon-list">'
+                            . '<h2 class="screen-reader-text">' . esc_html__('Contact', 'rrze-faudir') . '</h2>'
+                            . '<ul class="list-icons">' . $contactlist . '</ul></div>';
                     }
 
                     if (!empty($contact) && in_array('socialmedia', $show_fields, true)) {
-                        $some = $contact->getSocialMedia(
-                                'span',
-                                context: $person->getDisplayNameText('false')
-                            );
-                        
+                        $some = $contact->getSocialMedia('span', context: $person->getDisplayNameText('false'));
                         if (!empty($some)) {
-                            echo '<div class="profile-socialmedia">';
-                            echo '<h2 class="screen-reader-text">' . esc_html__('Social Media and Websites', 'rrze-faudir') . '</h2>';
-                            echo $some;
-                            echo '</div>';
+                            $iconsHtml .= '<div class="profile-socialmedia">'
+                                . '<h2 class="screen-reader-text">' . esc_html__('Social Media and Websites', 'rrze-faudir') . '</h2>'
+                                . $some . '</div>';
                         }
                     }
-                    
-                     if (in_array('teasertext', $show_fields, true)) {
 
-                        $wval = $person->getTeasertext();
-                        if (!empty($wval)) {
-                            echo '<div class="teasertext">';
-                            echo wp_kses_post($wval);
-                            echo '</div>';
+                    $teaserHtml = '';
+                    if (in_array('teasertext', $show_fields, true)) {
+                        $teaser = $person->getTeasertext();
+                        if (!empty($teaser)) {
+                            $teaserHtml = '<div class="teasertext">' . wp_kses_post($teaser) . '</div>';
                         }
                     }
-                    
+                    echo $isElemental ? $teaserHtml . $iconsHtml : $iconsHtml . $teaserHtml;
                     ?>
                     
                 </div>

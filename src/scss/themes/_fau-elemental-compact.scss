@@ -285,4 +285,8 @@
             }
         }
     }
+
+    .wp-block-group.is-style-dark .faudir .format-compact-container {
+        --faudir-compact-color-background: var(--FAU-Col-FAU-Dunkelblau-100, #041e42);
+    }
 }

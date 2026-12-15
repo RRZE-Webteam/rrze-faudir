@@ -194,12 +194,8 @@ class BlockRegistration {
                 }
             }
             $shortcode .= ' blockeditor="true"]';
-          
-            
-           //  do_action('rrze.log.info', 'FAUdir\\BlockRegistration (generated shortcode from block): '. $shortcode);
-                     
-                     
-            return do_shortcode($shortcode);
+
+            return self::applyCardLayout(do_shortcode($shortcode), $attributes);
         } catch (Exception $e) {
             do_action('rrze.log.error', 'FAUdir: Could not render block.', $e->getMessage());
             if (!(new Config())->get('show_error_message')) {
@@ -210,6 +206,36 @@ class BlockRegistration {
                 esc_html($e->getMessage())
             );
         }
+    }
+
+    /**
+     * Apply per-block presentation to the outer person card after the shortcode cache lookup.
+     *
+     * @param string $html Rendered shortcode, including any nested content.
+     * @param array $attributes Saved block attributes.
+     * @return string Card markup with the requested layout or the original output.
+     */
+    private static function applyCardLayout(string $html, array $attributes): string {
+        $horizontal = ($attributes['cardLayout'] ?? 'grid') === 'horizontal';
+        $roundImage = ($attributes['roundImage'] ?? false) === true;
+        if ((!$horizontal && !$roundImage)
+            || ($attributes['selectedFormat'] ?? '') !== 'card'
+            || ($attributes['display'] ?? 'person') !== 'person'
+            || !FaudirUtils::isFauElemental()) {
+            return $html;
+        }
+
+        $tags = new \WP_HTML_Tag_Processor($html);
+        if (!$tags->next_tag(['tag_name' => 'div', 'class_name' => 'format-card'])) {
+            return $html;
+        }
+        if ($horizontal) {
+            $tags->add_class('is-horizontal');
+        }
+        if ($roundImage) {
+            $tags->add_class('has-round-image');
+        }
+        return $tags->get_updated_html();
     }
 
     /**

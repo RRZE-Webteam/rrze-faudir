@@ -1756,6 +1756,22 @@ msgid "Select Format"
 msgstr ""
 
 #: build/blocks/faudir/index.js:1
+msgid "Card layout"
+msgstr ""
+
+#: build/blocks/faudir/index.js:1
+msgid "Grid"
+msgstr ""
+
+#: build/blocks/faudir/index.js:1
+msgid "Horizontal"
+msgstr ""
+
+#: build/blocks/faudir/index.js:1
+msgid "Round profile image"
+msgstr ""
+
+#: build/blocks/faudir/index.js:1
 msgid "Select fields"
 msgstr ""
 

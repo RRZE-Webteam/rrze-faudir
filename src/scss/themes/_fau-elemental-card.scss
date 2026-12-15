@@ -1,0 +1,165 @@
+:is(.fau-elemental, .wp-theme-FAU-Elemental) {
+    .faudir .format-card {
+        --faudir-card-background: var(--FAU-Col-FAU-Schwarz-5, #f2f2f2);
+        --faudir-card-text: var(--FAU-Col-FAU-Schwarz-90, #1a1a1a);
+        --faudir-color-links: var(--FAU-Col-FAU-Blau-100, #04316a);
+        --faudir-icon-color: var(--faudir-color-links);
+        --faudir-icon-color-hover: var(--faudir-icon-color);
+        --faudir-figure-border-radius: 0;
+
+        &.has-round-image {
+            --faudir-figure-border-radius: 50%;
+        }
+
+        .format-card-container {
+            box-sizing: border-box;
+            display: grid;
+            grid-template-columns: minmax(0, 1fr);
+            align-content: start;
+            gap: var(--Spacing-2x, .5rem);
+            max-inline-size: 100%;
+            padding: var(--Spacing-4x, 1rem);
+            background: var(--faudir-card-background);
+            color: var(--faudir-card-text);
+            font-size: var(--P-Body-Text-Small, 1rem);
+            line-height: 1.5;
+            overflow-wrap: anywhere;
+        }
+
+        // Optional fields may leave whitespace-only wrappers in the template.
+        .profile-image-section:not(:has(figure)),
+        .profile-header:not(:has(> :not(:empty))),
+        .profile-details:not(:has(> div)),
+        .profile-header p:empty {
+            display: none;
+        }
+
+        .profile-image-section {
+            width: 100%;
+            margin-bottom: var(--Spacing-1x, .25rem);
+
+            a, figure {
+                display: block;
+                width: 100%;
+                min-width: 0;
+            }
+
+            a:has(.signature) {
+                text-decoration: none;
+
+                &:is(:hover, :focus) .text {
+                    text-decoration: underline;
+                    text-underline-offset: var(--Spacing-1x, .25rem);
+                }
+            }
+
+            // Only crop the portrait. The credit below it needs its natural height.
+            img, figure.signature .text {
+                display: block;
+                width: 100%;
+                height: auto;
+                aspect-ratio: 1;
+            }
+
+            figcaption {
+                margin-top: var(--Spacing-1x, .25rem);
+                font-size: var(--faudir-figcaption-font-size);
+            }
+        }
+
+        .profile-header, .profile-details {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr);
+            align-content: start;
+            gap: var(--Spacing-1x, .25rem);
+        }
+
+        .profile-details {
+            gap: var(--Spacing-3x, .75rem);
+        }
+
+        :is(p, figcaption, ul), .profile-header .jobtitle {
+            margin: 0;
+            color: inherit;
+        }
+
+        p {
+            font-size: inherit;
+            line-height: inherit;
+        }
+
+        :is(h1, a), a:is(:visited, :hover, :focus, :active) {
+            color: var(--faudir-color-links);
+        }
+
+        .profile-header h1 {
+            margin: 0;
+            font-size: var(--H-Heading-4, 1.25rem);
+            line-height: 1.25;
+        }
+
+        .namepart {
+            white-space: normal;
+        }
+
+        .icon.icon-list ul {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: var(--Spacing-3x, .75rem);
+
+            li, li a {
+                margin: 0;
+            }
+
+            li {
+                display: flex;
+                flex-wrap: wrap;
+                gap: inherit;
+            }
+
+            // Text-list separators would consume an extra gap as empty flex items.
+            br, li::after, .value::after {
+                display: none;
+            }
+        }
+
+        &.is-horizontal > .format-card-container {
+            width: 100%;
+
+            .profile-image-section {
+                max-inline-size: 7rem;
+            }
+
+            // Measure the block, since a desktop column can be as narrow as a phone.
+            @container faudir-card-container (min-width: 480px) {
+                column-gap: var(--Spacing-6x, 1.5rem);
+                padding: var(--Spacing-6x, 1.5rem);
+
+                &:has(.profile-image-section figure) {
+                    grid-template-columns: 7rem minmax(0, 1fr);
+                    grid-template-rows: auto 1fr;
+
+                    .profile-image-section {
+                        grid-row: 1 / -1;
+                        margin: 0;
+                    }
+                }
+
+                .profile-header, .profile-details {
+                    text-align: start;
+                }
+
+                .icon.icon-list ul {
+                    justify-content: start;
+                }
+            }
+        }
+    }
+
+    .wp-block-group.is-style-dark .faudir .format-card {
+        --faudir-card-background: var(--FAU-Col-FAU-Dunkelblau-100, #041e42);
+        --faudir-card-text: var(--FAU-Col-FAU-Weiss-100, #fff);
+        --faudir-color-links: var(--faudir-card-text);
+    }
+}

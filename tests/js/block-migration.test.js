@@ -57,6 +57,31 @@ const organization = {
 
 test.each([
   [
+    "person card without appearance preferences",
+    { selectedFormat: "card" },
+    { selectedFormat: "card", cardLayout: "grid", roundImage: false },
+  ],
+  [
+    "horizontal card with a round image",
+    { selectedFormat: "card", cardLayout: "horizontal", roundImage: true },
+    { selectedFormat: "card", cardLayout: "horizontal", roundImage: true },
+  ],
+  [
+    "card preferences alongside legacy post IDs",
+    {
+      selectedFormat: "card",
+      selectedPosts: ["42"],
+      cardLayout: "horizontal",
+      roundImage: true,
+    },
+    {
+      selectedPosts: [42],
+      cardLayout: "horizontal",
+      roundImage: true,
+      initialSetup: true,
+    },
+  ],
+  [
     "organization on page 5722",
     organization,
     { ...organization, initialSetup: true },
@@ -79,7 +104,12 @@ test.each([
   [
     "historical compact format",
     { selectedFormat: "kompakt" },
-    { selectedFormat: "compact", initialSetup: false },
+    {
+      selectedFormat: "compact",
+      initialSetup: false,
+      cardLayout: "grid",
+      roundImage: false,
+    },
   ],
   [
     "historical post IDs",

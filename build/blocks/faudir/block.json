@@ -35,6 +35,18 @@
       "type": "string",
       "default": "compact"
     },
+    "cardLayout": {
+      "type": "string",
+      "enum": [
+        "grid",
+        "horizontal"
+      ],
+      "default": "grid"
+    },
+    "roundImage": {
+      "type": "boolean",
+      "default": false
+    },
     "selectedFields": {
       "type": "array",
       "default": []

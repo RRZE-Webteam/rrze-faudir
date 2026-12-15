@@ -1,3 +1,4 @@
+@use 'fau-elemental-card';
 @use 'fau-elemental-compact';
 
 :is(.fau-elemental, .wp-theme-FAU-Elemental) {
@@ -125,46 +126,6 @@
             }
         }
 
-        .format-card {
-            h1 {
-                font-size: var(--H-Heading-3);
-            }
-
-            h2 {
-                font-size: var(--P-Body-Text, var(--font-size-normal, 1rem));
-                font-weight: bold;
-            }
-
-            .teasertext {
-                font-size: var(--P-Body-Text-Small, var(--font-size-normal, 1rem));
-            }
-
-            .format-card-container .profile-image-section {
-                figure {
-                    width: var(--faudir-profile-image-width);
-                    height: var(--faudir-profile-image-height);
-                    overflow: hidden;
-                    border-radius: var(--faudir-figure-border-radius);
-                }
-
-                img {
-                    width: 100%;
-                    height: 100%;
-                    transition: var(--fau-elemental-transition);
-                }
-
-                img:hover, a:focus img {
-                    transform: scale(1.03);
-                }
-
-                figure.signature:is(:hover, :focus-within) .text {
-                    text-decoration: underline;
-                    text-underline-offset: var(--Spacing-1x, .25rem);
-                    text-decoration-thickness: var(--Spacing-1x, .25rem);
-                }
-            }
-        }
-
         .faudir-table-container {
             overflow-x: auto;
         }
@@ -240,10 +201,14 @@
         }
     }
 
-    // The compact person layout owns its palette. Both organization layouts
-    // use the same format-org-compact wrapper.
+    // Tables keep the original navy initials. Photos and credits keep their own surfaces.
+    .wp-block-group.is-style-dark .faudir > :not(.faudir-table-container) figure.signature {
+        --faudir-figure-textsignature-background: var(--FAU-Col-FAU-Dunkelblau-62_5, #617188);
+    }
+
+    // Only transparent formats inherit the dark group's white text.
     .wp-block-group.is-style-dark .faudir > :where(
-        .format-card, .format-list, .format-page, .faudir-table-container, .format-org-compact
+        .format-list, .format-page, .faudir-table-container, .format-org-compact
     ) {
         --faudir-color-links: var(--FAU-Col-FAU-Weiss-100, #fff);
         --faudir-color-list-displayname: var(--faudir-color-links);
