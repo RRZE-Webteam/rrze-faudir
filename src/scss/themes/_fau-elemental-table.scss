@@ -1,0 +1,167 @@
+@use '../mixins';
+
+:is(.fau-elemental, .wp-theme-FAU-Elemental) .faudir {
+    .faudir-table-container {
+        --faudir-color-links: var(--FAU-Col-FAU-Blau-100, #04316a);
+        color: var(--FAU-Col-FAU-Schwarz-90, #1a1a1a);
+    }
+
+    .format-table.is-grouped {
+        --faudir-icon-color: var(--faudir-color-links);
+        --faudir-icon-color-hover: var(--faudir-icon-color);
+        --faudir-icon-size: 1.25rem;
+        --faudir-icon-margin-right: var(--Spacing-2x, .5rem);
+
+        width: 100%;
+        border-collapse: collapse;
+        table-layout: fixed;
+        color: inherit;
+        font-size: var(--P-Body-Text-Small, 1rem);
+        line-height: 1.5;
+
+        thead, tbody, tr, th, td {
+            background: transparent;
+            border: 0;
+        }
+
+        tr {
+            display: table-row;
+            margin: 0;
+        }
+
+        th, td {
+            width: auto;
+            min-width: 0;
+            padding: .7rem 0;
+            vertical-align: top;
+            text-align: start;
+            overflow-wrap: anywhere;
+            color: inherit;
+            font-size: inherit;
+            font-weight: 400;
+
+            &:first-child:not(:last-child) {
+                padding-inline-end: var(--Spacing-6x, 1.5rem);
+            }
+        }
+
+        th {
+            padding-block: 0 var(--Spacing-2x, .5rem);
+            border-bottom: 2px solid currentColor;
+        }
+
+        th, .faudir-displayname, .faudir-displayname a {
+            color: var(--faudir-color-links);
+            font-size: var(--P-Body-Text, 1.125rem);
+            font-weight: 700;
+        }
+
+        tbody tr + tr td {
+            border-top: var(--faudir-table-border);
+        }
+
+        .faudir-image {
+            float: inline-start;
+            width: min(35%, 6rem);
+            margin-inline-end: var(--Spacing-4x, 1rem);
+
+            figure, figcaption p {
+                margin: 0;
+            }
+
+            img, .signature .text {
+                display: block;
+                width: 100%;
+                height: auto;
+                aspect-ratio: 1;
+                object-fit: cover;
+            }
+
+            .signature .text {
+                background: var(--faudir-figure-textsignature-background);
+                color: var(--faudir-figure-textsignature-text);
+                text-align: center;
+                align-content: center;
+                font-weight: 700;
+                font-size: var(--H-Heading-4, 1.25rem);
+            }
+
+            figcaption p {
+                font-size: var(--faudir-figcaption-font-size);
+            }
+        }
+
+        .faudir-table-fields {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr);
+            gap: var(--Spacing-1x, .25rem);
+
+            .namepart, a {
+                white-space: normal;
+            }
+
+            :is(p, address, li) {
+                font-size: inherit;
+            }
+
+            :is(p, .workplace-hours, .workplace-address):last-child {
+                margin-bottom: 0;
+            }
+
+            > div > span:not(.screen-reader-text) {
+                display: block;
+            }
+
+            .icon a {
+                hyphens: none;
+            }
+
+            .icon-list ul {
+                display: flex;
+                flex-wrap: wrap;
+                gap: var(--Spacing-3x, .75rem);
+                margin-top: var(--Spacing-2x, .5rem);
+
+                li, li a {
+                    margin: 0;
+                }
+            }
+        }
+
+        // Stack the two cells together per person and keep the headers accessible.
+        @container faudir-table (width < 640px) {
+            &:has(th + th) {
+                display: block;
+
+                thead {
+                    @include mixins.sr-only();
+                }
+
+                tbody {
+                    display: block;
+                    border-top: 2px solid var(--faudir-color-links);
+                }
+
+                tbody tr {
+                    display: grid;
+                    grid-template-columns: minmax(0, 1fr);
+                    padding-block: var(--Spacing-4x, 1rem);
+
+                    + tr {
+                        border-top: var(--faudir-table-border);
+                    }
+
+                    td {
+                        padding: 0;
+                        border: 0;
+                    }
+
+                    // Keep both cells in the accessibility tree, even when one is empty.
+                    td:has(> div) + td:has(> div) {
+                        margin-top: var(--Spacing-3x, .75rem);
+                    }
+                }
+            }
+        }
+    }
+}

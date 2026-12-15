@@ -32,33 +32,49 @@ if (empty($persons) && !$this->config->get('show_error_message')) {
 
     $lang = FaudirUtils::getLang();
     $show_fields_lower = array_map('strtolower', $show_fields);
-     
-
-    ?>    
+    $isElemental = FaudirUtils::isFauElemental();
+    if ($isElemental) {
+        $groupedRows = [];
+        // The name renderer combines selected parts into a single, optionally linked name.
+        $nameParts = ['honorificprefix', 'honorificsuffix', 'givenname', 'titleofnobility', 'familyname'];
+        if (array_intersect($show_fields_lower, $nameParts)) {
+            $show_fields_lower = array_diff($show_fields_lower, $nameParts);
+            $show_fields_lower[] = 'displayname';
+        }
+    }
+    ?>
     <div class="faudir-table-container">
-    <table class="format-table">
-        <tbody>
-            <?php
-                foreach ($persons as $persondata) { 
-                    
-                    if (empty($persondata) || isset($persondata['error'])) {
-                        if ($this->config->get('show_error_message')) {
-                            ?>
-                            <tr>
-                                <td colspan="<?php echo esc_attr((string) count($ordered_keys)); ?>" class="faudir-error">
-                                    <?php echo esc_html($persondata['message'] ?? __('No contact entry could be found.', 'rrze-faudir')); ?>
-                                </td>
-                            </tr>
-                            <?php
-                        }
-                        continue;
-                    }
-                
-                
+        <?php if (!$isElemental) : ?>
+            <table class="format-table">
+                <tbody>
+        <?php endif; ?>
+        <?php
+                    foreach ($persons as $persondata) {
+                        if (empty($persondata) || isset($persondata['error'])) {
+                            if (!$this->config->get('show_error_message')) {
+                                continue;
+                            }
 
-                        $output = '';          
-                        $output .= '<tr itemscope itemtype="https://schema.org/Person">';
-         
+                            $message = $persondata['message'] ?? __('No contact entry could be found.', 'rrze-faudir');
+                            if ($isElemental) {
+                                $groupedRows[] = ['error' => $message];
+                            } else {
+                                ?>
+                                <tr>
+                                    <td colspan="<?php echo esc_attr((string) count($ordered_keys)); ?>" class="faudir-error">
+                                        <?php echo esc_html($message); ?>
+                                    </td>
+                                </tr>
+                                <?php
+                            }
+                            continue;
+                        }
+
+                        if ($isElemental) {
+                            $row = [];
+                        } else {
+                            $output = '<tr itemscope itemtype="https://schema.org/Person">';
+                        }
                         $person = new Person($persondata);
                         $person->setConfig($this->config);
                         $formatstring = '';
@@ -212,8 +228,9 @@ if (empty($persons) && !$this->config->get('show_error_message')) {
                             } elseif ($key_lower === 'address')  {     
                                 if (!empty($workplaces) && !empty($contact)) {
                                     $wval = '';
-                                    $room = in_array('room', $show_fields_lower, true);
-                                    $floor = in_array('floor', $show_fields_lower, true);
+                                    // In the grouped contact cell room and floor already have dedicated fields.
+                                    $room = !$isElemental && in_array('room', $show_fields_lower, true);
+                                    $floor = !$isElemental && in_array('floor', $show_fields_lower, true);
 
                                     $seen = [];
                                     foreach ($workplaces as $wdata) {
@@ -317,18 +334,34 @@ if (empty($persons) && !$this->config->get('show_error_message')) {
                                         $value = $hours;
 
                             }
-                            
-                            
+
+                            if ($isElemental) {
+                                if (trim((string) $value) !== '') {
+                                    $group = in_array($key_lower, ['image', 'displayname', 'jobtitle', 'organization'], true)
+                                        ? 'person' : 'contact';
+                                    $row[$group][$key_lower] = $key_lower === 'jobtitle' ? esc_html($value) : $value;
+                                }
+                                continue;
+                            }
                             $output .= '<td class="faudir-'.esc_attr($key_lower).'">';
                             $output .= $value;
                             $output .= '</td>';
-                            
+                        }
+
+                        if ($isElemental) {
+                            if ($row) {
+                                $groupedRows[] = $row;
+                            }
+                        } else {
+                            echo $output . '</tr>';
+                        }
                     }
-                    $output .= '</tr>'; 
-                    echo $output;
-                }
-            ?>
-        </tbody>
-    </table>
+        ?>
+        <?php if ($isElemental) : ?>
+            <?php echo $this->render('person_table_elemental', ['rows' => $groupedRows]); ?>
+        <?php else : ?>
+                </tbody>
+            </table>
+        <?php endif; ?>
     </div>
 </div>

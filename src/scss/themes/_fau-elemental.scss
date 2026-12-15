@@ -1,5 +1,6 @@
 @use 'fau-elemental-card';
 @use 'fau-elemental-compact';
+@use 'fau-elemental-table';
 
 :is(.fau-elemental, .wp-theme-FAU-Elemental) {
     .faudir {
@@ -125,80 +126,6 @@
                 }
             }
         }
-
-        .faudir-table-container {
-            overflow-x: auto;
-        }
-
-        .format-table {
-            font-size: inherit;
-            border-collapse: collapse;
-
-            tbody tr {
-                background-color: transparent;
-            }
-
-            // Remove Elemental's fixed first column and 21.25rem cell minimum.
-            td {
-                width: auto;
-                min-width: 0;
-                padding: var(--Spacing-2x, .5rem);
-                vertical-align: top;
-                overflow-wrap: anywhere;
-            }
-
-            td.faudir-displayname {
-                font-size: var(--P-Body-Text, var(--font-size-normal, 1rem));
-            }
-
-            .namepart {
-                white-space: normal;
-            }
-        }
-
-        // Only stacked and wrapped rows can omit cells without shifting columns.
-        @container faudir-table (max-width: 768px) {
-            .format-table {
-                display: block;
-                padding: 0;
-
-                tbody {
-                    display: block;
-                    border: 0;
-                }
-
-                tr {
-                    gap: var(--Spacing-2x, .5rem) var(--Spacing-4x, 1rem);
-                    margin: 0;
-                    padding: var(--Spacing-4x, 1rem);
-                    border: var(--faudir-table-border);
-                }
-
-                tr + tr {
-                    margin-top: var(--Spacing-4x, 1rem);
-                }
-
-                td {
-                    padding: 0;
-                    border: 0;
-                }
-
-                td:empty {
-                    display: none;
-                }
-
-                :is(.workplace-hours, .workplace-address):last-child {
-                    margin-bottom: 0;
-                }
-            }
-        }
-
-        @container faudir-table (width < 480px) {
-            .format-table tr {
-                display: grid;
-                grid-template-columns: minmax(0, 1fr);
-            }
-        }
     }
 
     // Tables keep the original navy initials. Photos and credits keep their own surfaces.
@@ -219,8 +146,7 @@
         color: var(--faudir-color-links);
 
         :is(h1, h2, h3, p, address, ul, ol, figcaption, a),
-        a:is(:visited, :hover, :focus, :active),
-        .format-table td:first-child:not(.faudir-error) {
+        a:is(:visited, :hover, :focus, :active) {
             color: inherit;
         }
     }

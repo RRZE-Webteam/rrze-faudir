@@ -45,7 +45,7 @@ final class OutputCache {
      */
     public static function key(array $attributes): string {
         if (($attributes['display'] ?? 'person') === 'person'
-            && in_array($attributes['format'] ?? '', ['compact', 'card'], true)
+            && in_array($attributes['format'] ?? '', ['compact', 'card', 'table'], true)
             && FaudirUtils::isFauElemental()) {
             $attributes['elemental_person_template'] = get_locale();
         }
