@@ -104,6 +104,7 @@ export default function CustomServerSideRender({
         orgid: attributes.orgid,
         selectedFormat: attributes.selectedFormat,
         cardLayout: attributes.cardLayout,
+        cardAlignment: attributes.cardAlignment,
         roundImage: attributes.roundImage,
         selectedFields: attributes.selectedFields,
         selectedCategory: attributes.selectedCategory,

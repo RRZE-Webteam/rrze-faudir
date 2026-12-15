@@ -217,8 +217,9 @@ class BlockRegistration {
      */
     private static function applyCardLayout(string $html, array $attributes): string {
         $horizontal = ($attributes['cardLayout'] ?? 'grid') === 'horizontal';
+        $alignLeft = ($attributes['cardAlignment'] ?? 'center') === 'left';
         $roundImage = ($attributes['roundImage'] ?? false) === true;
-        if ((!$horizontal && !$roundImage)
+        if ((!$horizontal && !$alignLeft && !$roundImage)
             || ($attributes['selectedFormat'] ?? '') !== 'card'
             || ($attributes['display'] ?? 'person') !== 'person'
             || !FaudirUtils::isFauElemental()) {
@@ -231,6 +232,8 @@ class BlockRegistration {
         }
         if ($horizontal) {
             $tags->add_class('is-horizontal');
+        } elseif ($alignLeft) {
+            $tags->add_class('is-aligned-left');
         }
         if ($roundImage) {
             $tags->add_class('has-round-image');

@@ -7,6 +7,7 @@ interface AttributesV1 extends Record<string, unknown> {
   selectedPersonIds: string[];
   selectedFormat: string;
   cardLayout?: FaudirBlockAttributes["cardLayout"];
+  cardAlignment?: FaudirBlockAttributes["cardAlignment"];
   roundImage?: boolean;
   selectedFields: string[];
   role: string;
@@ -45,6 +46,7 @@ function migrateV2_2_11(
   const previousAttributes = attributes as AttributesV1;
   const hasModernSettings =
     previousAttributes.cardLayout !== undefined ||
+    previousAttributes.cardAlignment !== undefined ||
     previousAttributes.roundImage !== undefined ||
     previousAttributes.display !== undefined ||
     previousAttributes.orgid !== undefined ||
@@ -61,6 +63,7 @@ function migrateV2_2_11(
         ? "compact"
         : previousAttributes.selectedFormat,
     cardLayout: previousAttributes.cardLayout ?? "grid",
+    cardAlignment: previousAttributes.cardAlignment ?? "center",
     roundImage: previousAttributes.roundImage ?? false,
     initialSetup: previousAttributes.initialSetup ?? hasModernSettings,
     order: previousAttributes.order ?? "asc",
@@ -126,6 +129,7 @@ const deprecated: BlockDeprecation<FaudirBlockAttributes>[] = [
       },
       // Gutenberg only passes fields declared here to the migration.
       cardLayout: { type: "string", enum: ["grid", "horizontal"] },
+      cardAlignment: { type: "string", enum: ["center", "left"] },
       roundImage: { type: "boolean" },
       initialSetup: { type: "boolean" },
       display: { type: "string", enum: ["person", "org"] },

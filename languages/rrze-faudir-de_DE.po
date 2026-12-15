@@ -347,8 +347,16 @@ msgid "Card"
 msgstr "Visitenkarte"
 
 #: build/blocks/faudir/index.js:1
+msgid "Card alignment"
+msgstr "Ausrichtung der Visitenkarten"
+
+#: build/blocks/faudir/index.js:1
 msgid "Card layout"
 msgstr "Kartenlayout"
+
+#: build/blocks/faudir/index.js:1
+msgid "Centered"
+msgstr "Zentriert"
 
 #: build/blocks/faudir/index.js:1
 msgid "Change display format"
@@ -1105,6 +1113,10 @@ msgstr "Letzter erfolgreicher Datenabruf"
 #: includes/CPT.php:493
 msgid "latest revision (#%d)"
 msgstr "Neueste Revision (#%d)"
+
+#: build/blocks/faudir/index.js:1
+msgid "Left-aligned"
+msgstr "Linksbündig"
 
 #: includes/REST.php:61
 msgid "Legacy 10 digit organization number."

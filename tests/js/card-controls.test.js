@@ -32,6 +32,7 @@ function CardEditor({ display, selectedFormat }) {
     identifier: "",
     selectedFields: ["image", "displayname"],
     cardLayout: "grid",
+    cardAlignment: "center",
     roundImage: false,
   });
   return (
@@ -81,6 +82,20 @@ function control(label) {
   )?.control;
 }
 
+/**
+ * Change a select through the same event that updates the block in Gutenberg.
+ *
+ * @param {string} label Visible label of the select.
+ * @param {string} value Stored option value.
+ */
+function selectOption(label, value) {
+  const select = control(label);
+  act(() => {
+    select.value = value;
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+}
+
 /** Read the latest attributes submitted to the block renderer. */
 function preview() {
   return ServerSideRender.mock.calls.at(-1)[0].attributes;
@@ -105,14 +120,10 @@ afterEach(() => {
 test("card preferences reach the preview independently of visible fields", async () => {
   await renderEditor(true, "person", "card");
   expect(apiFetch).toHaveBeenCalledTimes(1);
-  const layout = control("Card layout");
   const round = control("Round profile image");
-  expect(layout.value).toBe("grid");
+  expect(control("Card layout").value).toBe("grid");
   expect(round.checked).toBe(false);
-  act(() => {
-    layout.value = "horizontal";
-    layout.dispatchEvent(new Event("change", { bubbles: true }));
-  });
+  selectOption("Card layout", "horizontal");
   expect(preview()).toMatchObject({
     cardLayout: "horizontal",
     roundImage: false,
@@ -130,15 +141,36 @@ test("card preferences reach the preview independently of visible fields", async
   expect(round.checked).toBe(true);
 });
 
+test("grid alignment reaches the preview and survives a layout switch", async () => {
+  await renderEditor(true, "person", "card");
+  expect(control("Card alignment").value).toBe("center");
+  selectOption("Card alignment", "left");
+  expect(preview()).toMatchObject({
+    cardAlignment: "left",
+    cardLayout: "grid",
+    selectedFields: ["image", "displayname"],
+  });
+  selectOption("Card layout", "horizontal");
+  expect(control("Card alignment")).toBeUndefined();
+  selectOption("Card layout", "grid");
+  expect(control("Card alignment").value).toBe("left");
+  selectOption("Card alignment", "center");
+  expect(preview().cardAlignment).toBe("center");
+});
+
 test.each([
   [false, "person", "card"],
   [true, "person", "compact"],
+  [true, "person", "list"],
+  [true, "person", "table"],
+  [true, "person", "page"],
   [true, "org", "card"],
 ])(
   "hide card options for Elemental=%s, %s/%s",
   async (theme, display, format) => {
     await renderEditor(theme, display, format);
     expect(control("Card layout")).toBeUndefined();
+    expect(control("Card alignment")).toBeUndefined();
     expect(control("Round profile image")).toBeUndefined();
   },
 );

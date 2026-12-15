@@ -43,6 +43,14 @@
       ],
       "default": "grid"
     },
+    "cardAlignment": {
+      "type": "string",
+      "enum": [
+        "center",
+        "left"
+      ],
+      "default": "center"
+    },
     "roundImage": {
       "type": "boolean",
       "default": false

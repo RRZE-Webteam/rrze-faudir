@@ -110,13 +110,30 @@ final class PersonCardTest extends WP_UnitTestCase {
         self::assertSame(2, $this->htmlWrites);
     }
 
-    /** Both block options vary independently on top of a single cached shortcode result. */
+    /** Block options vary independently on top of a single cached shortcode result. */
     public function testCardOptionsDoNotLeakBetweenBlocksOrShortcodes(): void {
         add_filter('template', [$this, 'elementalTemplate']);
-        foreach ([self::BOTH, ['roundImage' => true], ['cardLayout' => 'horizontal'], [], ['cardLayout' => 'invalid']] as $options) {
+        $cases = [
+            self::BOTH,
+            ['roundImage' => true],
+            ['cardLayout' => 'horizontal'],
+            ['cardAlignment' => 'left'],
+            ['cardAlignment' => 'left', 'roundImage' => true],
+            ['cardAlignment' => 'left', 'cardLayout' => 'horizontal'],
+            ['cardAlignment' => 'center'],
+            ['cardAlignment' => 'invalid'],
+            ['cardLayout' => 'invalid'],
+            [],
+        ];
+        foreach ($cases as $options) {
             $tags = new WP_HTML_Tag_Processor($this->render($options));
             self::assertTrue($tags->next_tag(['class_name' => 'format-card']));
-            self::assertSame(($options['cardLayout'] ?? 'grid') === 'horizontal', $tags->has_class('is-horizontal'));
+            $horizontal = ($options['cardLayout'] ?? 'grid') === 'horizontal';
+            self::assertSame($horizontal, $tags->has_class('is-horizontal'));
+            self::assertSame(
+                !$horizontal && ($options['cardAlignment'] ?? 'center') === 'left',
+                $tags->has_class('is-aligned-left')
+            );
             self::assertSame($options['roundImage'] ?? false, $tags->has_class('has-round-image'));
         }
         self::assertSame(1, $this->htmlWrites);
@@ -135,6 +152,10 @@ final class PersonCardTest extends WP_UnitTestCase {
         add_filter('pre_do_shortcode_tag', $fixture);
         self::assertSame($nested, $this->render(self::BOTH + ['selectedFormat' => 'compact']));
         self::assertSame($nested, $this->render(self::BOTH + ['display' => 'org', 'orgid' => 'b123456789']));
+        $left = ['cardAlignment' => 'left'];
+        self::assertSame($nested, $this->render($left + ['selectedFormat' => 'table']));
+        self::assertSame($nested, $this->render($left + ['display' => 'org', 'orgid' => 'b123456789']));
+        self::assertSame('<div class="format-card is-aligned-left"><div class="format-card"></div></div>', $this->render($left));
         $html = $this->render(self::BOTH);
         self::assertSame(1, substr_count($html, 'is-horizontal'));
         self::assertSame(1, substr_count($html, 'has-round-image'));

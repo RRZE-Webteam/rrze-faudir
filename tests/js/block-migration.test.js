@@ -59,7 +59,22 @@ test.each([
   [
     "person card without appearance preferences",
     { selectedFormat: "card" },
-    { selectedFormat: "card", cardLayout: "grid", roundImage: false },
+    {
+      selectedFormat: "card",
+      cardLayout: "grid",
+      cardAlignment: "center",
+      roundImage: false,
+    },
+  ],
+  [
+    "left-aligned grid",
+    { selectedFormat: "card", cardAlignment: "left" },
+    { selectedFormat: "card", cardLayout: "grid", cardAlignment: "left" },
+  ],
+  [
+    "left-aligned grid with legacy post IDs",
+    { selectedFormat: "card", selectedPosts: ["42"], cardAlignment: "left" },
+    { selectedPosts: [42], cardAlignment: "left", initialSetup: true },
   ],
   [
     "horizontal card with a round image",
@@ -108,6 +123,7 @@ test.each([
       selectedFormat: "compact",
       initialSetup: false,
       cardLayout: "grid",
+      cardAlignment: "center",
       roundImage: false,
     },
   ],

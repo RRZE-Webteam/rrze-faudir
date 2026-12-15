@@ -6,6 +6,7 @@ export interface FaudirBlockAttributes extends Record<string, unknown> {
   selectedPersonIds: string[];
   selectedFormat: string;
   cardLayout: "grid" | "horizontal";
+  cardAlignment: "center" | "left";
   roundImage: boolean;
   selectedFields: string[];
   role: string;

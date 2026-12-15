@@ -7,6 +7,10 @@
         --faudir-icon-color-hover: var(--faudir-icon-color);
         --faudir-figure-border-radius: 0;
 
+        &.is-aligned-left {
+            justify-content: flex-start;
+        }
+
         &.has-round-image {
             --faudir-figure-border-radius: 50%;
         }

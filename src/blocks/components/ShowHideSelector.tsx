@@ -83,6 +83,17 @@ export default function ShowHideSelector({
               ]}
               onChange={(cardLayout) => setAttributes({ cardLayout })}
             />
+            {attributes.cardLayout === "grid" && (
+              <SelectControl
+                label={__("Card alignment", "rrze-faudir")}
+                value={attributes.cardAlignment}
+                options={[
+                  { label: __("Centered", "rrze-faudir"), value: "center" },
+                  { label: __("Left-aligned", "rrze-faudir"), value: "left" },
+                ]}
+                onChange={(cardAlignment) => setAttributes({ cardAlignment })}
+              />
+            )}
             <CheckboxControl
               label={__("Round profile image", "rrze-faudir")}
               checked={attributes.roundImage}

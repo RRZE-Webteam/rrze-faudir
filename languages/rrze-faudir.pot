@@ -1792,6 +1792,18 @@ msgid "Horizontal"
 msgstr ""
 
 #: build/blocks/faudir/index.js:1
+msgid "Card alignment"
+msgstr ""
+
+#: build/blocks/faudir/index.js:1
+msgid "Centered"
+msgstr ""
+
+#: build/blocks/faudir/index.js:1
+msgid "Left-aligned"
+msgstr ""
+
+#: build/blocks/faudir/index.js:1
 msgid "Round profile image"
 msgstr ""
 
