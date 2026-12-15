@@ -12,7 +12,7 @@ export interface ServiceBlockAttributes extends Record<string, unknown> {
 
 export type EditProps = Pick<
   BlockEditProps<ServiceBlockAttributes>,
-  "attributes" | "setAttributes"
+  "attributes" | "setAttributes" | "clientId"
 >;
 
 export interface OrganizationResponseProps {

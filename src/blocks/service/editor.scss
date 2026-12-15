@@ -4,8 +4,24 @@
     > .wp-block-rrze-faudir-service:has(
       > article.rrze-elements-blocks_service_card:not(.no_image)
     ) {
-    margin-inline: var(--faue_wide-max-width_bleed_minimal_inline-margin, 0);
     max-inline-size: var(--wide-max-width, 1320px);
+    margin-inline: var(--faue_wide-max-width_bleed_minimal_inline-margin, 0);
+
+    @media (width < 600px) {
+      margin-inline: var(--faue_fullbleed_inline-margin, 0);
+    }
+  }
+
+  .is-root-container
+    > .wp-block-group
+    > .wp-block-rrze-faudir-service:has(
+      > article.rrze-elements-blocks_service_card:not(.no_image)
+    ) {
+    max-inline-size: var(--wide-max-width, 1320px);
+
+    @media (width < 600px) {
+      padding-inline: 0;
+    }
   }
 }
 

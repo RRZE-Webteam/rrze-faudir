@@ -242,7 +242,10 @@ class BlockRegistration {
     }
 
     /**
-     * Render the Service block with live FAUdir data.
+     * Render the service block with the visible sections from the FAUdir organization.
+     *
+     * @param array $attributes Saved organization, image and visibility settings.
+     * @return string Service card markup or an empty string for an unavailable organization.
      */
     public static function render_service_block($attributes): string {
         $orgid = $attributes['orgid'] ?? '';
@@ -336,13 +339,8 @@ class BlockRegistration {
             ($isVisible('url') && $url)
         );
         $hasOfficeHours = !empty(trim($officeHoursHtml));
-        $hasImage = !empty($imageHtml);
-        $hasDescription = !empty($descriptionHtml);
-
-        $wrapperClass = '';
-        if (!$hasImage) {
-            $wrapperClass = $wrapperClass . ' no_image';
-        }
+        $hasTitle = $isVisible('name') && $name !== '';
+        $wrapperClass = $imageHtml ? '' : ' no_image';
 
         $block_unique_id   = wp_unique_id('service-');
         $title_id          = $block_unique_id . '-title';
@@ -352,7 +350,8 @@ class BlockRegistration {
 
         ob_start();
         ?>
-        <article class="faudir__service rrze-elements-blocks_service_card<?php echo($wrapperClass); ?>" aria-labelledby="<?php echo esc_attr($title_id); ?>">
+        <article class="faudir__service rrze-elements-blocks_service_card<?php echo $wrapperClass; ?>"
+            <?php if ($hasTitle): ?>aria-labelledby="<?php echo esc_attr($title_id); ?>"<?php endif; ?>>
             <?php if ($imageHtml): ?>
                 <figure class="rrze-elements-blocks_service__figure">
                     <?php echo $imageHtml; ?>
@@ -360,7 +359,7 @@ class BlockRegistration {
             <?php endif; ?>
 
             <div class="rrze-elements-blocks_service__information_card">
-            <?php if ($isVisible('name') && $name): ?>
+            <?php if ($hasTitle): ?>
                 <header class="rrze-elements-blocks_service__meta_headline">
                     <h2 id="<?php echo esc_attr($title_id); ?>" class="meta-headline"><?php echo esc_html($name); ?></h2>
                     <?php if (!empty($descriptionHtml) && $isVisible('text')): ?>
@@ -395,7 +394,7 @@ class BlockRegistration {
             <?php endif; ?>
 
             <?php if ($hasOfficeHours): ?>
-                <section aria-labelledby="<?php echo esc_attr($hours_heading_id); ?>">
+                <section class="hours-section" aria-labelledby="<?php echo esc_attr($hours_heading_id); ?>">
                     <h3 id="<?php echo esc_attr($hours_heading_id); ?>" class="hours-h"><?php echo esc_html($officeHoursLabel); ?></h3>
                     <?php echo $officeHoursHtml; ?>
                 </section>

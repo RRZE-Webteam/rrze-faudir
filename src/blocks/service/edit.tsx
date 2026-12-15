@@ -41,6 +41,7 @@ type ContactData = {
 };
 
 const WEEKDAY_LABELS: Record<number, string> = {
+  0: __("Sunday", "rrze-faudir"),
   1: __("Monday", "rrze-faudir"),
   2: __("Tuesday", "rrze-faudir"),
   3: __("Wednesday", "rrze-faudir"),
@@ -71,11 +72,13 @@ const DEFAULT_VISIBLE_FIELDS = [
   "text",
 ];
 
-function formatOfficeHour(entry: OfficeHour): string {
-  if (!entry) {
-    return "";
-  }
-
+/**
+ * Format a directory entry for the preview and field visibility dialog.
+ *
+ * @param entry - Weekday and opening times returned by FAUdir.
+ * @returns Separate labels for the card and a single line for the field dialog.
+ */
+function formatOfficeHour(entry: OfficeHour) {
   const weekdayRaw = entry.weekday;
   const weekdayLabel =
     typeof weekdayRaw === "number"
@@ -87,11 +90,26 @@ function formatOfficeHour(entry: OfficeHour): string {
 
   const timeLabel = from && to ? `${from} – ${to}` : from || to || "";
 
-  return [weekdayLabel, timeLabel].filter(Boolean).join(": ");
+  return {
+    weekday: weekdayLabel,
+    time: timeLabel,
+    label: [weekdayLabel, timeLabel].filter(Boolean).join(": "),
+  };
 }
 
-export default function Edit({ attributes, setAttributes }: EditProps) {
+/**
+ * Preview the selected service using the same section structure as the frontend.
+ *
+ * @param props - Block settings, attribute updater and unique editor instance ID.
+ * @returns The setup prompt or the service card with its editing controls.
+ */
+export default function Edit({
+  attributes,
+  setAttributes,
+  clientId,
+}: EditProps) {
   const blockProps = useBlockProps();
+  const serviceId = `service-${clientId}`;
 
   const {
     orgid = "",
@@ -193,26 +211,13 @@ export default function Edit({ attributes, setAttributes }: EditProps) {
   const { phone, mail, url, street, zip, city } = contact;
 
   const formattedOfficeHours = useMemo(() => {
-    return officeHours
-      .map((entry) => {
-        return formatOfficeHour(entry);
-      })
-      .filter(Boolean);
+    return officeHours.map(formatOfficeHour).filter(({ label }) => label);
   }, [officeHours]);
 
-  const description = useMemo(() => {
-    if (!Array.isArray(textContent) || textContent.length === 0) {
-      return "";
-    }
-
-    return textContent
-      .map((entry) => {
-        return entry?.text?.de ?? "";
-      })
-      .filter(Boolean)
-      .join(" ")
-      .trim();
+  const paragraphs = useMemo(() => {
+    return textContent.map((entry) => entry?.text?.de?.trim()).filter(Boolean);
   }, [textContent]);
+  const description = paragraphs.join(" ");
 
   const dataViewDataBuffer = useMemo<ServiceDataRow[]>(() => {
     const rows: ServiceDataRow[] = [
@@ -254,10 +259,7 @@ export default function Edit({ attributes, setAttributes }: EditProps) {
       {
         id: "officeHours",
         label: __("Office hours", "rrze-faudir"),
-        value:
-          formattedOfficeHours.length > 0
-            ? formattedOfficeHours.join("\n")
-            : "",
+        value: formattedOfficeHours.map(({ label }) => label).join("\n"),
       },
     ];
 
@@ -315,6 +317,7 @@ export default function Edit({ attributes, setAttributes }: EditProps) {
   });
 
   const showOfficeHours = isFieldVisible("officeHours");
+  const hasTitle = isFieldVisible("name") && Boolean(organizationName);
 
   const dataIcon = (
     <SVG
@@ -443,7 +446,7 @@ export default function Edit({ attributes, setAttributes }: EditProps) {
         className={`faudir__service rrze-elements-blocks_service_card${
           imageURL ? "" : " no_image"
         }`}
-        aria-labelledby="service-title"
+        aria-labelledby={hasTitle ? `${serviceId}-title` : undefined}
       >
         {attributes.imageURL && (
           <figure className="rrze-elements-blocks_service__figure">
@@ -458,21 +461,27 @@ export default function Edit({ attributes, setAttributes }: EditProps) {
         )}
 
         <div className="rrze-elements-blocks_service__information_card">
-          {isFieldVisible("name") && organizationName && (
+          {hasTitle && (
             <header className="rrze-elements-blocks_service__meta_headline">
-              <h2 id="service-title" className="meta-headline">
+              <h2 id={`${serviceId}-title`} className="meta-headline">
                 {organizationName}
               </h2>
-              {isFieldVisible("text") && description && <p>{description}</p>}
+              {isFieldVisible("text") &&
+                description &&
+                (imageURL ? paragraphs : [description]).map(
+                  (paragraph, index) => <p key={index}>{paragraph}</p>,
+                )}
             </header>
           )}
 
           {hasAddress && (
             <section
               className="rrze-elements-blocks_service__information"
-              aria-labelledby="addr-h"
+              aria-labelledby={`${serviceId}-address`}
             >
-              <h3 id="addr-h">{__("Address", "rrze-faudir")}</h3>
+              <h3 id={`${serviceId}-address`} className="addr-h">
+                {__("Address", "rrze-faudir")}
+              </h3>
               <address>
                 {street && isFieldVisible("street") && (
                   <span>
@@ -495,19 +504,41 @@ export default function Edit({ attributes, setAttributes }: EditProps) {
           )}
 
           {showOfficeHours && formattedOfficeHours.length > 0 && (
-            <section aria-labelledby="hours-h">
-              <h3 id="hours-h">{__("Office hours", "rrze-faudir")}</h3>
-              <ul className="list-icons">
-                {formattedOfficeHours.map((entry, index) => {
-                  return <li key={`office-hour-${index}`}>{entry}</li>;
-                })}
+            <section
+              className="hours-section"
+              aria-labelledby={`${serviceId}-hours`}
+            >
+              <h3 id={`${serviceId}-hours`} className="hours-h">
+                {__("Office hours", "rrze-faudir")}
+              </h3>
+              <ul className="hour-list">
+                {formattedOfficeHours.map(({ weekday, time, label }, index) => (
+                  <li
+                    key={index}
+                    className={imageURL ? "hoursAvailable" : undefined}
+                  >
+                    {imageURL && weekday && time ? (
+                      <>
+                        <span className="weekday">{weekday}: </span>
+                        <span className="daytime">{time}</span>
+                      </>
+                    ) : (
+                      label
+                    )}
+                  </li>
+                ))}
               </ul>
             </section>
           )}
 
           {hasAnyContact && (
-            <section aria-labelledby="contact-h">
-              <h3 id="contact-h">{__("Contact", "rrze-faudir")}</h3>
+            <section
+              className="contact-section"
+              aria-labelledby={`${serviceId}-contact`}
+            >
+              <h3 id={`${serviceId}-contact`} className="contact-h">
+                {__("Contact", "rrze-faudir")}
+              </h3>
               <ul className="contact-address icon icon-list list-icons">
                 {phone && isFieldVisible("phone") && (
                   <li>

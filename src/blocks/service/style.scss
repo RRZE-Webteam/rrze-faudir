@@ -1,12 +1,6 @@
 @forward "../../scss/icons/icons";
 
 :is(.fau-elemental, .wp-theme-FAU-Elemental) {
-  // The theme's negative margins are relative to the main text column.
-  .wp-block-post-content
-    > article.rrze-elements-blocks_service_card:not(.no_image) {
-    margin-inline: var(--faue_wide-max-width_bleed_minimal_inline-margin, 0);
-  }
-
   article.rrze-elements-blocks_service_card {
     container: faudir-service / inline-size;
     display: grid;
@@ -18,6 +12,14 @@
 
     &.no_image {
       max-inline-size: var(--small-max-width, 870px);
+
+      // Text-only cards share the first row between the first two visible sections.
+      @container faudir-service-info (min-width: 480px) {
+        > .rrze-elements-blocks_service__information_card
+          > section:nth-of-type(-n + 2):not(:only-of-type) {
+          grid-column: span 1;
+        }
+      }
     }
 
     > .rrze-elements-blocks_service__figure {
@@ -55,13 +57,6 @@
       > section {
         grid-column: 1 / -1;
         min-inline-size: 0;
-      }
-
-      // Count only sections, as the heading and individual fields are optional.
-      @container faudir-service-info (min-width: 480px) {
-        > section:nth-of-type(-n + 2):not(:only-of-type) {
-          grid-column: span 1;
-        }
       }
 
       h2,
@@ -131,37 +126,185 @@
     }
 
     &:not(.no_image) {
+      --faudir-service-surface: var(--FAU-Col-FAU-Weiss-100, #fff);
+      --faudir-color-links: var(--FAU-Col-FAU-Blau-100, #04316a);
+      --faudir-icon-color: var(--faudir-color-links);
+      --faudir-icon-color-hover: var(--faudir-icon-color);
+
+      // Count the gutters in the 5/7 split, even when the block is inside a column.
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      column-gap: min(4%, var(--Spacing-8x, 2rem));
+
       > .rrze-elements-blocks_service__information_card {
-        margin-inline: min(4cqi, 3rem);
-        margin-block-start: max(-8cqi, -3rem);
-        padding: min(5cqi, 2rem) min(5cqi, 2rem) 0;
+        margin-inline: var(--Spacing-2x, 0.5rem);
+        margin-block-start: calc(-1 * var(--Spacing-12x, 3rem));
+        padding: var(--Spacing-4x, 1rem) var(--Spacing-3x, 0.75rem) 0;
+        background-color: var(--faudir-service-surface);
+        row-gap: var(--Spacing-4x, 1rem);
+
+        &:not(:has(> header, > section)) {
+          display: none;
+        }
+
+        // Keep words in titles and URLs in the directory text free of added hyphens.
+        h2,
+        header p {
+          hyphens: manual;
+        }
+
+        h2 {
+          color: var(--faudir-color-links);
+          font-size: 1.625rem;
+          line-height: 1.3;
+        }
+
+        h3 {
+          margin-block-end: 0;
+          font-weight: 700;
+        }
+
+        :is(h3, address, ul, li, p) {
+          font-size: var(--P-Body-Text-Small, 1rem);
+          line-height: var(--base-line-height, 1.5);
+        }
+
+        .hoursAvailable .weekday {
+          display: block;
+          font-weight: inherit;
+        }
+
+        a:focus-visible {
+          outline: 2px solid currentcolor;
+          outline-offset: 2px;
+        }
+
+        .contact-address {
+          --_icon-size: 1.5rem;
+          --_icon-mask-size: 100%;
+          --_icon-margin-right: 0;
+
+          display: grid;
+          grid-template-columns: minmax(0, 1fr);
+          gap: var(--Spacing-3x, 0.75rem) var(--Spacing-6x, 1.5rem);
+          margin-block-start: var(--Spacing-2x, 0.5rem);
+
+          > li + li {
+            margin-block-start: 0;
+          }
+
+          a {
+            align-items: flex-start;
+            gap: var(--Spacing-2x, 0.5rem);
+            color: var(--faudir-color-links);
+            font-size: inherit;
+            font-weight: 700;
+            line-height: inherit;
+            text-decoration: underline;
+            text-underline-offset: var(--Spacing-1x, 0.25rem);
+
+            &:is(:hover, :focus) {
+              text-decoration-thickness: var(--Spacing-1x, 0.25rem);
+              box-shadow: none;
+            }
+          }
+        }
+
+        // Measure the usable text column independently of the image layout.
+        @container faudir-service-info (min-width: 400px) {
+          > .rrze-elements-blocks_service__information:has(+ .hours-section),
+          > .rrze-elements-blocks_service__information + .hours-section {
+            grid-column: span 1;
+          }
+
+          .contact-address:has(> li + li) {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+
+            // Keep phone and email together when a website occupies the right column.
+            &:has(> li:nth-child(3)) {
+              grid-template-rows: auto auto;
+              grid-auto-flow: column;
+            }
+          }
+        }
       }
 
-      @container faudir-service (min-width: 1200px) {
+      @container faudir-service (min-width: 600px) {
+        > .rrze-elements-blocks_service__information_card {
+          margin-inline: var(--Spacing-16x, 4rem);
+          padding: var(--Spacing-6x, 1.5rem) var(--Spacing-6x, 1.5rem) 0;
+
+          h2 {
+            font-size: var(--H-Heading-2, 2rem);
+          }
+        }
+      }
+
+      @container faudir-service (min-width: 960px) {
         > .rrze-elements-blocks_service__figure {
-          grid-column: 2;
+          grid-column: 6 / -1;
           grid-row: 1;
+          align-self: center;
         }
 
         > .rrze-elements-blocks_service__information_card {
-          grid-column: 1;
+          grid-column: 1 / 6;
           grid-row: 1;
           align-self: center;
           margin: 0;
-          padding: 0;
+          padding: var(--Spacing-6x, 1.5rem) 0;
+          row-gap: var(--Spacing-6x, 1.5rem);
 
+          // Cross the gutter and cover 32px of the image without widening the text.
           h2 {
+            max-inline-size: none;
+            margin-inline-end: calc(-2 * var(--Spacing-8x, 2rem));
+            padding-inline-end: calc(2 * var(--Spacing-8x, 2rem));
+            margin-block: calc(-1 * var(--Spacing-6x, 1.5rem));
+            padding-block: var(--Spacing-6x, 1.5rem);
+            background-color: var(--faudir-service-surface);
             font-size: var(--H-Heading-Big-Teaser, 2.5rem);
+          }
+
+          header p:first-of-type {
+            margin-block-start: var(--Spacing-6x, 1.5rem);
+          }
+        }
+
+        // Keep the photo above the title cutout even when the text is taller.
+        &:has(> .rrze-elements-blocks_service__information_card > header) {
+          > .rrze-elements-blocks_service__figure {
+            align-self: start;
+          }
+
+          // Equal margins preserve centering when the photo provides enough space.
+          > .rrze-elements-blocks_service__information_card {
+            margin-block: var(--Spacing-8x, 2rem);
           }
         }
       }
     }
   }
 
-  .wp-block-group.is-style-dark article.rrze-elements-blocks_service_card {
-    // The transparent text area must never overlap the image when stacked.
-    row-gap: var(--Spacing-6x, 1.5rem);
+  // Only top-level blocks can safely extend beyond the theme's text column.
+  .wp-block-post-content
+    > article.rrze-elements-blocks_service_card:not(.no_image) {
+    margin-inline: var(--faue_wide-max-width_bleed_minimal_inline-margin, 0);
 
+    @media (width < 600px) {
+      margin-inline: var(--faue_fullbleed_inline-margin, 0);
+    }
+  }
+
+  // A top-level group already spans the viewport and provides its own gutters.
+  @media (width < 600px) {
+    .wp-block-post-content
+      > .wp-block-group
+      > article.rrze-elements-blocks_service_card:not(.no_image) {
+      padding-inline: 0;
+    }
+  }
+
+  .wp-block-group.is-style-dark article.rrze-elements-blocks_service_card {
     > .rrze-elements-blocks_service__information_card {
       --faudir-icon-color: var(--faudir-color-links);
       --faudir-icon-color-hover: var(--faudir-icon-color);
@@ -183,12 +326,13 @@
       }
     }
 
-    &:not(.no_image) > .rrze-elements-blocks_service__information_card {
+    &:not(.no_image) {
+      --faudir-service-surface: var(--FAU-Col-FAU-Blau-100, #04316a);
       --faudir-color-links: var(--FAU-Col-FAU-Weiss-100, #fff);
-      margin: 0;
-      padding: 0;
-      background-color: transparent;
-      color: var(--faudir-color-links);
+
+      > .rrze-elements-blocks_service__information_card {
+        color: var(--faudir-color-links);
+      }
     }
 
     &.no_image > .rrze-elements-blocks_service__information_card {
