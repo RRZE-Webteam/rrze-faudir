@@ -5,6 +5,11 @@ namespace RRZE\FAUdir;
 defined('ABSPATH') || exit;
 
 class FaudirUtils {
+    /** Check the parent template so FAU-Elemental child themes share its card layout. */
+    public static function isFauElemental(): bool {
+        return strcasecmp(get_template(), 'FAU-Elemental') === 0;
+    }
+
     public static function isUsingNetworkKey(): bool  {
         if (is_multisite()) {
             $settingsOptions = get_site_option('rrze_settings');

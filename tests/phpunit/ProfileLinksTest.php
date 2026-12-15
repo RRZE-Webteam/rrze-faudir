@@ -71,6 +71,35 @@ final class ProfileLinksTest extends WP_UnitTestCase {
         self::assertStringContainsString('href="' . esc_url($permalink) . '"', do_shortcode($card));
     }
 
+    /** A theme change must not reuse a compact card with a different set of profile links. */
+    public function testCompactProfileActionIsLimitedToElementalAndEnabledLinks(): void {
+        $profile = self::factory()->post->create([
+            'post_type' => 'custom_person', 'post_status' => 'publish',
+            'meta_input' => ['person_id' => self::ID],
+        ]);
+        $shortcode = '[faudir format="compact" identifier="' . self::ID . '" show="displayname,link"]';
+        $target = 'href="' . esc_url(get_permalink($profile)) . '"';
+        $original = do_shortcode($shortcode);
+        self::assertSame(1, substr_count($original, $target));
+        self::assertStringNotContainsString('class="profile-link"', $original);
+
+        /** Return the parent template slug without installing or activating another theme. */
+        $elemental = static fn(): string => 'FAU-Elemental';
+        add_filter('template', $elemental);
+        try {
+            $html = do_shortcode($shortcode);
+            self::assertSame(2, substr_count($html, $target));
+            self::assertStringContainsString('class="profile-link"', $html);
+            self::assertStringContainsString(esc_html__('View profile', 'rrze-faudir'), $html);
+            $unlinked = do_shortcode(str_replace('displayname,link', 'displayname', $shortcode));
+            self::assertStringNotContainsString('class="profile-link"', $unlinked);
+            self::assertStringNotContainsString($target, $unlinked);
+        } finally {
+            remove_filter('template', $elemental);
+        }
+        self::assertSame($original, do_shortcode($shortcode));
+    }
+
     /** Scope the existing canonical filters to the public profile being viewed. */
     public function testCanonicalOnlyAppliesToTheQueriedPublicProfile(): void {
         $canonical = home_url('/team/ada/');

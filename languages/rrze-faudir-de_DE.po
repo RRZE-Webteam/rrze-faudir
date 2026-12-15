@@ -2090,6 +2090,10 @@ msgstr "Über die FAUdir Personen ID oder die FAUdir-URL"
 msgid "via phone"
 msgstr "per Telefon"
 
+#: templates/person_compact.php:313
+msgid "View profile"
+msgstr "Zum Profil"
+
 #: includes/Settings.php:663 includes/Settings.php:823
 #: includes/Settings.php:855
 msgid "Visible"

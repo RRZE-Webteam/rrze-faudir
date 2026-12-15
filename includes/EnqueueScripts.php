@@ -219,14 +219,15 @@ class EnqueueScripts {
     }
 
     /**
-     * Invalidate cached admin assets after a rebuild, even between plugin releases.
+     * Refresh admin assets and FAU-Elemental styles together with their markup after a rebuild.
      *
      * @param string $asset Path relative to the plugin directory.
-     * @return string Plugin version, with the file timestamp in the admin area.
+     * @return string Plugin version, with the build timestamp when needed.
      */
     private static function get_asset_version(string $asset): string {
         $version = plugin()->getVersion();
         $path = plugin()->getDirectory() . $asset;
-        return is_admin() && is_file($path) ? $version . '.' . filemtime($path) : $version;
+        $useTimestamp = is_admin() || (str_ends_with($asset, '.css') && FaudirUtils::isFauElemental());
+        return $useTimestamp && is_file($path) ? $version . '.' . filemtime($path) : $version;
     }
 }

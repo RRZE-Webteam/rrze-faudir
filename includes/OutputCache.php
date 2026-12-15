@@ -38,12 +38,17 @@ final class OutputCache {
     }
 
     /**
-     * Keep rendered links separate when The SEO Framework is activated or deactivated.
+     * Separate variants that change rendered links, including the localized FAU-Elemental action.
      *
      * @param array $attributes Resolved display fields, language and selection.
      * @return string WordPress transient key.
      */
     public static function key(array $attributes): string {
+        if (($attributes['display'] ?? 'person') === 'person'
+            && ($attributes['format'] ?? '') === 'compact'
+            && FaudirUtils::isFauElemental()) {
+            $attributes['elemental_profile_link'] = get_locale();
+        }
         ksort($attributes);
         return Constants::TRANSIENT_PREFIX_SHORTCODE . md5(wp_json_encode([
             get_option(self::GENERATION, ''), SeoCompatibility::isSupported(), $attributes,

@@ -145,19 +145,17 @@
 	}
      }
      
-     .fau-elemental & .icon-list  {
-	  --_icon-border-color: transparent;
-	  --_icon-border-style: none none solid none;
-	  --_icon-border-width: 0;
-	  --_icon-border-color-hover: inherit;
-	  --_icon-color-hover: var(--color-Text, currentColor);
-	  --_icon-background-color-hover: inherit;
-	  --_icon-border-width: 0.25rem;
-	  --_icon-border-radius: 0;
+}
 
-	  a:hover, a:focus {
-	    
-	    --_icon-border-color: var(--color-Text, currentColor);
-	  }
-     }
+// Keep the full mask visible when indicating hover or keyboard focus.
+:is(.fau-elemental, .wp-theme-FAU-Elemental) :is(.faudir, .faudir__service) .icon.icon-list {
+    --_icon-border-width: 0;
+    --_icon-border-radius: 0;
+    --_icon_background-color: var(--faudir-icon_background-color, transparent);
+    --_icon-background-color-hover: var(--faudir-icon-background-color-hover, transparent);
+    --_icon-color-hover: var(--faudir-icon-color-hover, currentColor);
+
+    a:is(:hover, :focus) {
+        box-shadow: 0 var(--Spacing-05x, .125rem) currentColor;
+    }
 }

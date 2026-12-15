@@ -1,0 +1,288 @@
+// Only top-level cards may extend beyond the theme's text column.
+:is(.fau-elemental, .wp-theme-FAU-Elemental) {
+    .wp-block-post-content > .faudir:has(> .format-compact),
+    .is-root-container > .wp-block-rrze-faudir-block:has(.format-compact) {
+        max-width: var(--base-max-width, 1094px);
+        margin-inline: var(--faue_base-max-width_bleed_inline-margin, auto);
+
+        .faudir {
+            max-width: none;
+        }
+    }
+
+    .faudir .format-compact .format-compact-container {
+        --faudir-icon-color: var(--faudir-compact-color-text);
+        --faudir-icon-color-hover: var(--faudir-icon-color);
+        --faudir-icon-size: 1.5rem;
+        --faudir-icon-margin-right: .5rem;
+        --faudir-profile-padding: 0;
+        --faudir-card-padding: var(--Spacing-4x, 1rem);
+
+        gap: 0;
+        border: 0;
+        padding: 0;
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas: "header" "details";
+        overflow-wrap: anywhere;
+
+        :is(h1, h2, h3, ul, li, p, address, a) {
+            margin: 0;
+            padding: 0;
+            color: var(--faudir-compact-color-text);
+            line-height: 1.5;
+        }
+
+        :is(li, p, address, h2) {
+            font-size: var(--P-Body-Text-Small, 1rem);
+        }
+
+        h1 {
+            font-size: var(--H-Heading-4, 1.25rem);
+            line-height: 1.25;
+            margin-bottom: var(--Spacing-2x, .5rem);
+
+            a {
+                line-height: inherit;
+            }
+        }
+
+        h2 {
+            font-weight: 700;
+        }
+
+        .namepart, .workplace-hours .dayname {
+            white-space: normal;
+        }
+
+        .profile-header {
+            position: relative;
+            align-self: center;
+            background: var(--faudir-compact-color-background);
+            padding: var(--faudir-card-padding);
+        }
+
+        // Give photos and initials the same frame and keep credits below the photo.
+        .profile-image-section {
+            width: 100%;
+            min-width: 0;
+            background: var(--faudir-figure-textsignature-background);
+
+            figure {
+                display: flex;
+                flex-direction: column;
+                width: 100%;
+                min-width: 0;
+            }
+
+            img, figure.signature .text {
+                width: 100%;
+                height: 0;
+                flex: 1 1 0;
+                min-height: 75cqi;
+                object-fit: cover;
+            }
+
+            figcaption {
+                padding: var(--Spacing-2x, .5rem);
+            }
+        }
+
+        &:has(.profile-image-section) {
+            grid-template-areas: "image" "header" "details";
+            grid-template-columns: minmax(0, 1fr);
+
+            // A caption must never be covered by the inset heading.
+            @container faudir-compact-container (width < 480px) {
+                .profile-image-section:not(:has(figcaption)) + .profile-header {
+                    margin: -1.5rem .75rem 0;
+                }
+
+                .profile-details {
+                    padding-inline: calc(var(--faudir-card-padding) + .75rem);
+                }
+            }
+        }
+
+        .profile-details {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr);
+            gap: var(--Spacing-6x, 1.5rem);
+            padding: .5rem var(--faudir-card-padding) var(--Spacing-8x, 2rem);
+            align-content: start;
+
+            > div {
+                grid-area: auto;
+                min-width: 0;
+                margin: 0;
+            }
+
+            .profile-address {
+                order: -2;
+            }
+
+            .profile-consultation {
+                order: -1;
+            }
+
+            .workplace-address:last-child, .workplace-hours:last-child {
+                margin-bottom: 0;
+            }
+
+            .profile-contact .list-icons {
+                display: flex;
+                flex-wrap: wrap;
+                gap: .75rem 1rem;
+                margin-top: .5rem;
+
+                li {
+                    display: flex;
+                    flex-direction: column;
+                    gap: .75rem;
+                    min-width: 0;
+                    max-width: 100%;
+                }
+
+                .value::after {
+                    content: none;
+                }
+
+                a {
+                    font-weight: 700;
+                    text-decoration-line: underline;
+                    hyphens: none;
+                }
+            }
+
+            .profile-socialmedia, .profile-content, .profile-link {
+                grid-column: 1 / -1;
+            }
+
+            .icon.icon-list ul {
+                display: flex;
+                flex-wrap: wrap;
+                gap: .75rem 1.5rem;
+
+                li, li a {
+                    margin: 0;
+                }
+            }
+
+            @container faudir-compact-container (width < 960px) {
+                .profile-contact .list-icons {
+                    flex-direction: column;
+                }
+            }
+
+            .profile-link {
+                display: inline-flex;
+                align-items: center;
+                gap: .5rem;
+                justify-self: start;
+                font-weight: 600;
+                text-decoration: none;
+
+                [aria-hidden] {
+                    width: 1rem;
+                    height: 1rem;
+                    background: var(--icon-arrow-weiss) center / contain no-repeat;
+                    font-size: 0;
+                }
+
+                &:is(:hover, :focus) {
+                    text-decoration: underline;
+                }
+            }
+        }
+
+        // At tablet widths only the heading shares a row with the picture.
+        @container faudir-compact-container (min-width: 480px) {
+            &:has(.profile-image-section) {
+                grid-template-areas: "image header" "details details";
+                grid-template-columns: min(46.5%, 20rem) minmax(0, 1fr);
+
+                .profile-image-section {
+                    img, figure.signature .text {
+                        min-height: min(46.5cqi, 20rem);
+                    }
+                }
+
+                .profile-header {
+                    margin-inline-start: -1.5rem;
+                }
+            }
+
+            .profile-details {
+                padding-top: var(--Spacing-6x, 1.5rem);
+
+                &:has(.profile-contact):has(.profile-address, .profile-consultation) {
+                    grid-template-columns: repeat(2, minmax(0, 1fr));
+
+                    .profile-contact {
+                        grid-area: 1 / 2;
+                    }
+                }
+
+                &:has(.profile-address):has(.profile-consultation) .profile-contact {
+                    grid-row: 1 / span 2;
+                }
+
+                .profile-link {
+                    justify-self: end;
+                }
+            }
+        }
+
+        // Wide cards have a single image column beside both text rows.
+        @container faudir-compact-container (min-width: 960px) {
+            --faudir-card-padding: var(--Spacing-6x, 1.5rem);
+
+            &:has(.profile-image-section) {
+                grid-template-areas: "image header" "image details";
+                grid-template-columns: 32% minmax(0, 1fr);
+
+                .profile-image-section {
+                    img, figure.signature .text {
+                        min-height: 32cqi;
+                    }
+                }
+
+                .profile-header, .profile-details {
+                    margin-inline-start: -2rem;
+                    background: var(--faudir-compact-color-background);
+                    position: relative;
+                }
+
+                .profile-header {
+                    margin-top: .75rem;
+                    padding-top: 1rem;
+                    align-self: stretch;
+                }
+
+                .profile-details {
+                    margin-bottom: .75rem;
+                }
+
+                &:has(figcaption) :is(.profile-header, .profile-details) {
+                    margin-inline-start: 0;
+                }
+            }
+
+            .profile-details {
+                row-gap: var(--Spacing-4x, 1rem);
+                padding-block: 0 var(--faudir-card-padding);
+
+                &:has(.profile-address, .profile-consultation):has(.profile-contact) {
+                    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+
+                    &:has(.profile-socialmedia) .profile-contact {
+                        grid-row: 1;
+                    }
+
+                    .profile-socialmedia {
+                        grid-column: 2;
+                    }
+                }
+            }
+        }
+    }
+}

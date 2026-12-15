@@ -1675,6 +1675,10 @@ msgstr ""
 msgid "No org entry could be found."
 msgstr ""
 
+#: templates/person_compact.php:313
+msgid "View profile"
+msgstr ""
+
 #: templates/person_list.php:275
 msgid "Postal Code"
 msgstr ""

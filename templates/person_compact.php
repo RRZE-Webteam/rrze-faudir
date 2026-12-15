@@ -15,6 +15,7 @@ if (empty($persons) && !$this->config->get('show_error_message')) {
 <?php
 
     $lang = FaudirUtils::getLang();
+    $isElemental = FaudirUtils::isFauElemental();
     $normalize_titles = $this->config->get('default_normalize_honorificPrefix');
 
     
@@ -59,6 +60,7 @@ if (empty($persons) && !$this->config->get('show_error_message')) {
                                        
                 }
 
+                $profileUrl = in_array('link', $show_fields, true) ? esc_url($final_url) : '';
                 $aria_id = $person->getRandomId("section-title-");
                 ?>
 
@@ -74,15 +76,10 @@ if (empty($persons) && !$this->config->get('show_error_message')) {
                     <header class="profile-header">
                        <?php 
                        if (!empty($displayname)) {
-                            $value = '';
-                            if ((!empty($final_url)) && (in_array('link', $show_fields))) {
-                                $value .= '<a itemprop="url" href="'.esc_url($final_url).'">';     
-                            }
-                            $value .= $displayname;
-                             if ((!empty($final_url)) && (in_array('link', $show_fields))) {
-                                $value .= '</a>';
-                            }                        
-                            echo '<h1 id="'.esc_attr($aria_id).'">'.$value.'</h1>';
+                            $value = $profileUrl !== ''
+                                ? '<a itemprop="url" href="' . $profileUrl . '">' . $displayname . '</a>'
+                                : $displayname;
+                            echo '<h1 id="' . esc_attr($aria_id) . '">' . $value . '</h1>';
                        }
                         if (!empty($contact) && in_array('organization', $show_fields)) {
                             echo '<p class="organisation_name">'. $contact->getOrganizationName($lang).'</p>';
@@ -311,6 +308,13 @@ if (empty($persons) && !$this->config->get('show_error_message')) {
                         echo '</div>';
                     }
                     ?>
+                    <?php if ($isElemental && $profileUrl !== '') : ?>
+                        <a class="profile-link" href="<?php echo $profileUrl; ?>">
+                            <?php esc_html_e('View profile', 'rrze-faudir'); ?>
+                            <span class="screen-reader-text"><?php echo esc_html(wp_strip_all_tags($displayname)); ?></span>
+                            <span aria-hidden="true">→</span>
+                        </a>
+                    <?php endif; ?>
                  </div>
                 </section>    
             <?php } 
