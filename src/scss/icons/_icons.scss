@@ -57,6 +57,21 @@
 	   mask-image: var(--_icon, var(--faudir-icon-url));
 
 	}
+
+	// Forced colors would paint the mask and its background in the same color.
+	// Keep the exception on the mask so the browser still styles the link itself.
+	@media (forced-colors: active) {
+	    span.texticon::before {
+		forced-color-adjust: none;
+		--faudir-icon-color: CanvasText;
+	    }
+
+	    a::before {
+		forced-color-adjust: none;
+		--faudir-icon-color: LinkText;
+		--faudir-icon-color-hover: LinkText;
+	    }
+	}
 	
 
 	&.icon-list {
@@ -155,6 +170,11 @@
 :is(.fau-elemental, .wp-theme-FAU-Elemental) :is(.faudir, .faudir__service) p > a[target="_blank"]::after {
     background: currentColor;
     mask: var(--faudir-icon-link-extern) center / contain no-repeat;
+
+    @media (forced-colors: active) {
+        forced-color-adjust: none;
+        background-color: LinkText;
+    }
 }
 
 // Keep the full mask visible when indicating hover or keyboard focus.

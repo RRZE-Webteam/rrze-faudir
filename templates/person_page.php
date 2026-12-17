@@ -66,7 +66,7 @@ if (empty($persons) && !$this->config->get('show_error_message')) {
             if (!empty($contact)) { 
                 $workplaces = $contact->getWorkplaces();                    
             }
-            $aria_id = $person->getRandomId("section-title-");
+            $aria_id = $this->getSectionTitleId($displayname);
             $image = in_array('image', $show_fields, true) ? $person->getImageData(signature: false) : null;
             $imageSection = !empty($image['html']) ? '<div class="profile-image-section">' . $image['html'] . '</div>' : '';
             $portraitLayout = !empty($use_profile_portrait) && $imageSection !== '';
@@ -76,13 +76,13 @@ if (empty($persons) && !$this->config->get('show_error_message')) {
             <?php if ($is_profile_page && !empty($image['url'])) { ?>
                 <link itemprop="primaryImageOfPage" href="<?php echo esc_url($image['url']); ?>">
             <?php } ?>
-            <section class="format-page-container<?php echo $portraitLayout ? ' is-portrait-layout' : ''; ?>" aria-labelledby="<?php echo esc_attr($aria_id); ?>"<?php if ($is_profile_page) { ?> itemprop="mainEntity"<?php } ?> itemscope itemtype="https://schema.org/Person">
+            <section class="format-page-container<?php echo $portraitLayout ? ' is-portrait-layout' : ''; ?>"<?php if ($aria_id !== '') { ?> aria-labelledby="<?php echo esc_attr($aria_id); ?>"<?php } ?><?php if ($is_profile_page) { ?> itemprop="mainEntity"<?php } ?> itemscope itemtype="https://schema.org/Person">
                 <?php if (!$imageAfterHeader) {
                     echo $imageSection;
                 } ?>
                 <header class="profile-header">
                    <?php 
-                    if (!empty($displayname)) {
+                    if ($aria_id !== '') {
                         $value = '';
                         if (!empty($final_url) && in_array('link', $show_fields, true)) {
                             $value .= '<a itemprop="url" href="'.esc_url($final_url).'">';     

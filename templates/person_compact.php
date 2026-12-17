@@ -61,10 +61,10 @@ if (empty($persons) && !$this->config->get('show_error_message')) {
                 }
 
                 $profileUrl = in_array('link', $show_fields, true) ? esc_url($final_url) : '';
-                $aria_id = $person->getRandomId("section-title-");
+                $aria_id = $this->getSectionTitleId($displayname);
                 ?>
 
-                <section class="format-compact-container" aria-labelledby="<?php echo esc_attr($aria_id);?>" itemscope itemtype="https://schema.org/Person">
+                <section class="format-compact-container"<?php if ($aria_id !== '') { ?> aria-labelledby="<?php echo esc_attr($aria_id); ?>"<?php } ?> itemscope itemtype="https://schema.org/Person">
                     <?php if (in_array('image', $show_fields)) { 
                         $image_content = $person->getImage();
                         if (!empty($image_content)) { ?>
@@ -75,7 +75,7 @@ if (empty($persons) && !$this->config->get('show_error_message')) {
                     } ?>
                     <header class="profile-header">
                        <?php 
-                       if (!empty($displayname)) {
+                       if ($aria_id !== '') {
                             $value = $profileUrl !== ''
                                 ? '<a itemprop="url" href="' . $profileUrl . '">' . $displayname . '</a>'
                                 : $displayname;

@@ -132,7 +132,7 @@ final class ProfilePageTest extends WP_UnitTestCase {
         self::assertStringContainsString('Lovelace', $cached);
         self::assertStringNotContainsString('ProfilePage', $cached);
         $this->assertProfileImage($this->renderer->renderPersonPage(self::ID), wp_get_attachment_url($first));
-        self::assertSame($cached, do_shortcode($embed));
+        rrze_faudir_assert_cached_section($cached, do_shortcode($embed));
 
         $second = $this->portrait('test-image-4.png');
         $fresh = $this->renderer->renderPersonPage(self::ID);
@@ -246,7 +246,7 @@ final class ProfilePageTest extends WP_UnitTestCase {
         $portrait = $this->portrait('test-image-3.jpg');
         $card = '[faudir format="card" identifier="' . self::ID . '" show="displayname,image,teasertext"]';
         $first = do_shortcode($card);
-        self::assertSame($first, do_shortcode($card));
+        rrze_faudir_assert_cached_section($first, do_shortcode($card));
         self::assertSame(1, $this->htmlWrites);
         update_post_meta($portrait, '_wp_attachment_image_alt', 'Updated portrait');
         self::assertStringContainsString('alt="Updated portrait"', do_shortcode($card));

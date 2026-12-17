@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use PHPUnit\Framework\Assert;
+
 $suite = getenv('WP_TESTS_DIR') ?: getenv('WP_PHPUNIT__DIR');
 if (!$suite || !is_readable($suite . '/includes/functions.php')) {
     throw new RuntimeException('Install the test dependencies with composer install --working-dir=tests.');
@@ -31,6 +33,28 @@ function rrze_faudir_test_load_plugin(): void {
  */
 function rrze_faudir_test_block_http($response) {
     return $response === false ? new WP_Error('unexpected_http', 'HTTP request has no test fixture.') : $response;
+}
+
+/**
+ * Check that a repeated section reuses its markup but labels itself with its own heading.
+ *
+ * @param string $first Original section.
+ * @param string $cached Second rendering of the same block or shortcode.
+ */
+function rrze_faudir_assert_cached_section(string $first, string $cached): void {
+    $ids = [];
+    foreach ([$first, $cached] as $html) {
+        $tags = new WP_HTML_Tag_Processor($html);
+        Assert::assertTrue($tags->next_tag('SECTION'));
+        $id = $tags->get_attribute('aria-labelledby');
+        Assert::assertNotEmpty($id);
+        Assert::assertTrue($tags->next_tag('H1'));
+        Assert::assertSame($id, $tags->get_attribute('id'));
+        $ids[] = $id;
+    }
+
+    Assert::assertNotSame($ids[0], $ids[1]);
+    Assert::assertSame($first, str_replace('="' . $ids[1] . '"', '="' . $ids[0] . '"', $cached));
 }
 
 tests_add_filter('muplugins_loaded', 'rrze_faudir_test_load_plugin');

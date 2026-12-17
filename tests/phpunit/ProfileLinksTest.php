@@ -97,7 +97,7 @@ final class ProfileLinksTest extends WP_UnitTestCase {
         } finally {
             remove_filter('template', $elemental);
         }
-        self::assertSame($original, do_shortcode($shortcode));
+        rrze_faudir_assert_cached_section($original, do_shortcode($shortcode));
     }
 
     /** Scope the existing canonical filters to the public profile being viewed. */

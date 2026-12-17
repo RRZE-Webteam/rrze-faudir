@@ -1,3 +1,5 @@
+@use "../mixins";
+
 /// Adapt the card layout to the available column.
 @mixin card {
 
@@ -8,10 +10,11 @@
 		}
 
 		> .format-card-container {
+			--faudir-card-row-gap: 0.875rem;
 			display: grid;
 			grid-template-columns: minmax(0, 1fr);
 			align-content: start;
-			gap: 0.875rem;
+			gap: var(--faudir-card-row-gap);
 			box-sizing: border-box;
 			width: min(100%, 16rem);
 			min-width: 0;
@@ -77,7 +80,9 @@
 			@container faudir-card-container (min-width: 480px) {
 				column-gap: 1.5rem;
 
-				&:has(.profile-image-section figure) {
+				@include mixins.horizontal-profile-link(1.5rem, 0.25rem);
+
+				&:has(> .profile-image-section figure) {
 					grid-template-columns: 7rem minmax(0, 1fr);
 					grid-template-rows: auto 1fr;
 

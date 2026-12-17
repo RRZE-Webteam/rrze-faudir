@@ -951,15 +951,6 @@ class Person {
     public function getImageData(string $css_classes = '', ?bool $signature = null, ?bool $figcaption = null, ?bool $displaycopyright = null, ?string $link_url = null): array {
         $postid = !empty($this->postid) ? $this->postid : $this->getPostId();
 
-        // Link-URL validieren
-        $valid_link_url = null;
-        if (is_string($link_url)) {
-            $link_url = trim($link_url);
-            if ($link_url !== '' && filter_var($link_url, FILTER_VALIDATE_URL)) {
-                $valid_link_url = $link_url;
-            }
-        }
-    
         if (empty($this->config)) {
                 $this->setConfig();
         }
@@ -992,12 +983,8 @@ class Person {
                $srcset = wp_get_attachment_image_srcset($thumb_id, 'full');
                $sizes  = wp_get_attachment_image_sizes($thumb_id, 'full');
 
-               // ALT-Text: zuerst echtes Anhangs-ALT, sonst Signatur
+               // Initials are a visual placeholder, not an alternative description of the photo.
                $alt = (string) get_post_meta($thumb_id, '_wp_attachment_image_alt', true);
-               if ($alt === '') {
-                   $alt = (string) $this->getSignature();
-               }
-   
 
                // Caption-Quelle: 1) Meta 'caption' (falls es bei dir existiert), 2) Attachment-Caption
                $captionText = '';
@@ -1061,9 +1048,7 @@ class Person {
 
                 $html .= '<link itemprop="url" href="' . esc_url($src) . '">';
                 $html .= '<img src="' . esc_url($src) . '" ';
-                if ($alt !== '') {
-                    $html .= 'alt="' . esc_attr($alt) . '" ';
-                }
+                $html .= 'alt="' . esc_attr($alt) . '" ';
                 $html .= 'width="' . esc_attr($width) . '" ';
                 $html .= 'height="' . esc_attr($height) . '" ';
                 if ($srcset) {
@@ -1099,30 +1084,37 @@ class Person {
                 
 
                $html .= '</figure>';
-                if ($valid_link_url !== null) {
-                    $html = '<a href="' . esc_url($valid_link_url) . '">' . $html . '</a>';
-                }
-               return ['html' => $html, 'url' => $src];
+               return ['html' => $this->linkFigure($html, $link_url), 'url' => $src];
            }
        }
 
-       // Fallback: Text-Signatur (ohne Bild)
-       if ($signature) {
-           $alt  = $this->getSignature();
-           $html = '<figure';
+       $initials = $signature ? $this->getSignature() : '';
+       if ($initials !== '') {
            $css_classes = trim($css_classes . ' signature');
-           $html .= ' class="' . esc_attr($css_classes) . '">';
-           $html .= '<span class="text">' . esc_html($alt) . '</span>';
-           $html .= '</figure>';
-           
-            if ($valid_link_url !== null) {
-                $html = '<a href="' . esc_url($valid_link_url) . '">' . $html . '</a>';
-            }
-
-           return ['html' => $html, 'url' => ''];
+           $html = '<figure class="' . esc_attr($css_classes) . '">';
+           $html .= '<span class="text">' . esc_html($initials) . '</span></figure>';
+           return ['html' => $this->linkFigure($html, $link_url), 'url' => ''];
        }
 
        return ['html' => '', 'url' => ''];
+    }
+
+    /**
+     * Give standalone figure links a name independent of the attachment alt text.
+     *
+     * @param string      $html Rendered portrait or initials.
+     * @param string|null $url  Optional profile URL.
+     * @return string Figure, linked only when a valid URL was provided.
+     */
+    private function linkFigure(string $html, ?string $url): string {
+        $url = trim($url ?? '');
+        $href = filter_var($url, FILTER_VALIDATE_URL) ? esc_url($url) : '';
+        if ($href === '') {
+            return $html;
+        }
+
+        $label = $this->getDisplayNameText() ?: __('View profile', 'rrze-faudir');
+        return '<a href="' . $href . '" aria-label="' . esc_attr($label) . '">' . $html . '</a>';
     }
 
     

@@ -14,4 +14,47 @@
     word-wrap: normal;
 }
 
+/// Let the linked portrait occupy the first column alongside the whole card.
+/// A float lets short names give way to the contact details before the photo ends.
+/// @param {Length} $gap - Space between the two columns.
+/// @param {Length} $line-gap - Space between fields in the header.
+@mixin horizontal-profile-link($gap, $line-gap) {
+    &:has(.profile-identity) {
+        --faudir-card-offset: calc(7rem + #{$gap});
+        display: flow-root;
+
+        .profile-header,
+        .profile-details {
+            margin-inline-start: var(--faudir-card-offset);
+        }
+
+        .profile-header,
+        .profile-header a.profile-identity {
+            display: block;
+            // Reset the grid alignment so the header does not contain the float.
+            align-content: normal;
+        }
+
+        .profile-image-section {
+            float: inline-start;
+            width: 7rem;
+            margin: 0;
+            margin-inline-start: calc(-1 * var(--faudir-card-offset));
+        }
+
+        .profile-identity:focus-visible .profile-image-section {
+            outline: 2px solid currentColor;
+            outline-offset: 2px;
+        }
+
+        .profile-header > :is(.jobtitle, .organisation_name) {
+            margin-block-start: $line-gap;
+        }
+
+        .profile-details {
+            margin-block-start: var(--faudir-card-row-gap);
+        }
+    }
+}
+
 

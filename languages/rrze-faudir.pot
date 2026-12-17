@@ -1699,7 +1699,13 @@ msgstr ""
 msgid "No org entry could be found."
 msgstr ""
 
-#: templates/person_compact.php:313
+#. Translators: %s is the name of the person shown in the profile image.
+#: templates/person_card.php
+#, php-format
+msgid "Profile of %s"
+msgstr ""
+
+#: includes/Person.php templates/person_card.php templates/person_compact.php:313
 msgid "View profile"
 msgstr ""
 

@@ -31,7 +31,8 @@ get_header();
         ?>
 
         <article id="post-<?php echo $parent_id; ?>" <?php post_class(['post']); ?>>
-            <div id="content">
+            <?php // RRZE 2019 already supplies the skip link target around the main element. ?>
+            <div<?php if (strcasecmp(get_template(), 'rrze-2019') !== 0) { ?> id="content"<?php } ?>>
                 <div class="content-container">
                     <?php
                     if (post_password_required($parent_id)) {

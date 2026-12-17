@@ -82,6 +82,20 @@
 	.profile-header, .profile-details {
 	    text-align: center;
 	}
+	// A single link keeps the image, caption and name together in the tab order.
+	.profile-header a.profile-identity {
+	    display: grid;
+	    grid-template-columns: minmax(0, 1fr);
+	    gap: var(--faudir-card-row-gap, 0);
+	    text-decoration: none;
+
+	    h1 {
+		text-decoration: underline;
+		text-decoration-thickness: 1px;
+		text-underline-offset: .15em;
+	    }
+	}
+
 	.profile-header {
 	    h1 {
 		margin-top: 1rem;

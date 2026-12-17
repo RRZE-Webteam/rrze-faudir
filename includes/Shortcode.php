@@ -99,6 +99,9 @@ class Shortcode {
                 (int) $this->config->get('cache_timeout') * MINUTE_IN_SECONDS
             );
             set_transient($key, $output, $timeout);
+        } else {
+            // Fresh templates already use wp_unique_id() for the current request.
+            $output = Template::refreshSectionIds($output);
         }
 
         return $this->expandContent($output);

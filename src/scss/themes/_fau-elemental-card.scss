@@ -1,3 +1,5 @@
+@use '../mixins';
+
 :is(.fau-elemental, .wp-theme-FAU-Elemental) {
     .faudir .format-card {
         --faudir-card-background: var(--FAU-Col-FAU-Schwarz-5, #f2f2f2);
@@ -16,11 +18,12 @@
         }
 
         .format-card-container {
+            --faudir-card-row-gap: var(--Spacing-2x, .5rem);
             box-sizing: border-box;
             display: grid;
             grid-template-columns: minmax(0, 1fr);
             align-content: start;
-            gap: var(--Spacing-2x, .5rem);
+            gap: var(--faudir-card-row-gap);
             max-inline-size: 100%;
             padding: var(--Spacing-4x, 1rem);
             background: var(--faudir-card-background);
@@ -102,6 +105,17 @@
             line-height: 1.25;
         }
 
+        .profile-header a.profile-identity {
+            h1 {
+                text-decoration: none;
+            }
+
+            &:is(:hover, :focus) :is(h1, .signature .text) {
+                text-decoration: underline;
+                text-underline-offset: var(--Spacing-1x, .25rem);
+            }
+        }
+
         .namepart {
             white-space: normal;
         }
@@ -140,7 +154,9 @@
                 column-gap: var(--Spacing-6x, 1.5rem);
                 padding: var(--Spacing-6x, 1.5rem);
 
-                &:has(.profile-image-section figure) {
+                @include mixins.horizontal-profile-link(var(--Spacing-6x, 1.5rem), var(--Spacing-1x, .25rem));
+
+                &:has(> .profile-image-section figure) {
                     grid-template-columns: 7rem minmax(0, 1fr);
                     grid-template-rows: auto 1fr;
 

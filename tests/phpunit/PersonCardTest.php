@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
+use RRZE\FAUdir\Config;
 use RRZE\FAUdir\Constants;
+use RRZE\FAUdir\Person;
 
 /** Exercise theme-dependent cards through the registered block, shortcode and editor API. */
 final class PersonCardTest extends WP_UnitTestCase {
@@ -10,6 +12,7 @@ final class PersonCardTest extends WP_UnitTestCase {
     private const FIELDS = ['displayname', 'jobTitle', 'organization', 'teasertext', 'email', 'socialmedia'];
     private const BOTH = ['cardLayout' => 'horizontal', 'roundImage' => true];
     private int $htmlWrites = 0;
+    private int $profileId;
 
     /** Render as a visitor with a published profile and an offline directory. */
     public function set_up(): void {
@@ -17,7 +20,7 @@ final class PersonCardTest extends WP_UnitTestCase {
         wp_set_current_user(0);
         update_option('rrze_faudir_options', ['api_key' => 'fixture']);
         add_filter('pre_http_request', [$this, 'directoryResponse'], 1, 3);
-        self::factory()->post->create([
+        $this->profileId = self::factory()->post->create([
             'post_type' => 'custom_person', 'post_status' => 'publish',
             'post_excerpt' => 'Research summary', 'meta_input' => ['person_id' => self::ID],
         ]);
@@ -90,6 +93,77 @@ final class PersonCardTest extends WP_UnitTestCase {
     }
 
     /**
+     * Inspect the name and the link target in the same card.
+     *
+     * @param array $fields Visible fields including the optional name link.
+     * @return DOMXPath Queries for the rendered block.
+     */
+    private function profileCard(array $fields): DOMXPath {
+        $html = $this->render([
+            'selectedFields' => $fields,
+            'format_displayname' => '#familyName#, #givenName#',
+        ]);
+        $doc = new DOMDocument();
+        $doc->loadHTML($html, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
+        return new DOMXPath($doc);
+    }
+
+    /** A credited portrait shares one link with the formatted name, also on cache hits. */
+    public function testPortraitAndNameShareOneAccessibleProfileLink(): void {
+        (new Config())->setOption('default_visible_bildunterschrift', true);
+        $id = self::factory()->attachment->create_upload_object(DIR_TESTDATA . '/images/test-image-3.jpg', $this->profileId);
+        self::assertNotFalse(set_post_thumbnail($this->profileId, $id));
+        wp_update_post(['ID' => $id, 'post_excerpt' => 'Photo credit']);
+        $fields = ['displayname', 'link', 'image', 'email'];
+        foreach (['first', 'cached'] as $pass) {
+            $xpath = $this->profileCard($fields);
+            self::assertCount(1, $xpath->query('//a[@href="' . get_permalink($this->profileId) . '"]'), $pass);
+            self::assertCount(1, $xpath->query('//a[@aria-labelledby = h1/@id][.//img[@alt=""]][.//figcaption]'));
+            self::assertSame('Lovelace, Ada', $xpath->evaluate('normalize-space(//a/h1)'));
+            self::assertCount(0, $xpath->query('//a//a'));
+            self::assertCount(1, $xpath->query('//a[@href="mailto:ada@example.org"]'));
+        }
+        self::assertSame(1, $this->htmlWrites);
+        update_post_meta($id, '_wp_attachment_image_alt', 'Ada at work');
+        self::assertSame('Ada at work', $this->profileCard($fields)->evaluate('string(//a//img/@alt)'));
+    }
+
+    /** Keep image-only targets named and omit the extra link when an image is unavailable. */
+    public function testInitialsAndNameOnlyLinks(): void {
+        $xpath = $this->profileCard(['displayname', 'image']);
+        self::assertCount(1, $xpath->query('//a[.//figure[contains(@class, "signature")]]'));
+        self::assertSame('Profile of Lovelace, Ada', $xpath->evaluate('string(//a/@aria-label)'));
+        self::assertCount(0, $xpath->query('//h1/a | //a/h1'));
+
+        $nameOnly = $this->profileCard(['displayname', 'link']);
+        self::assertCount(1, $nameOnly->query('//h1/a'));
+        self::assertCount(0, $nameOnly->query('//figure | //a[not(normalize-space())]'));
+
+        (new Config())->setOption('default_placeholder_image_with_signature', false);
+        $noPlaceholder = $this->profileCard(['displayname', 'link', 'image']);
+        self::assertCount(1, $noPlaceholder->query('//h1/a'));
+        self::assertCount(0, $noPlaceholder->query('//figure | //a[not(normalize-space())]'));
+    }
+
+    /** A card without a visible name still identifies the profile behind its photo. */
+    public function testHiddenNameKeepsAnAccessibleImageLink(): void {
+        (new Config())->setOption('default_fallback_displayname', false);
+        $imageOnly = $this->profileCard(['image', 'link']);
+        self::assertCount(0, $imageOnly->query('//h1 | //section/@aria-labelledby'));
+        self::assertSame('Profile of Ada Lovelace', $imageOnly->evaluate('string(//a/@aria-label)'));
+    }
+
+    /** Direct image rendering also needs a name when no card heading is present. */
+    public function testStandaloneFigureLink(): void {
+        $person = new Person(['postid' => $this->profileId, 'givenName' => 'Ada', 'familyName' => 'Lovelace']);
+        $url = get_permalink($this->profileId);
+        $initials = $person->getImage(link_url: $url);
+        self::assertStringContainsString('aria-label="Ada Lovelace"', $initials);
+        self::assertStringNotContainsString('<a ', $person->getImage(link_url: 'invalid'));
+        self::assertSame('', $person->getImage(signature: false, link_url: $url));
+    }
+
+    /**
      * Compare the actual reading order of the heading and selected fields.
      *
      * @param string $html Rendered person card.
@@ -120,7 +194,7 @@ final class PersonCardTest extends WP_UnitTestCase {
         add_filter('template', [$this, 'elementalTemplate']);
         $this->assertReadingOrder($this->render(self::BOTH), true);
         remove_filter('template', [$this, 'elementalTemplate']);
-        self::assertSame($original, $this->render());
+        rrze_faudir_assert_cached_section($original, $this->render());
         self::assertSame(2, $this->htmlWrites);
     }
 

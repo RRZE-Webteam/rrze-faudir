@@ -34,25 +34,21 @@ if (empty($orgdata) && !$this->config->get('show_error_message')) {
                     $final_url = $org->getURL();
                 }
 
-                $aria_id = $org->getRandomId("section-title-");
+                $aria_id = $this->getSectionTitleId($displayname);
                 ?>
 
-                <section class="format-org-compact-container" aria-labelledby="<?php echo esc_attr($aria_id);?>" itemscope itemtype="https://schema.org/Organization">
-                    <header class="profile-header">
-                       <?php 
-
-                        $value_escaped = '';
-                        if ((!empty($final_url)) && (in_array('link', $show_fields))) {
-                            $value_escaped .= '<a itemprop="url" href="'.esc_url($final_url).'">';     
-                        }
-
-                        $value_escaped .= $displayname;
-                        if ((!empty($final_url)) && (in_array('link', $show_fields))) {
-                            $value_escaped .= '</a>';
-                        }    
-                        echo '<h1 id="'.esc_attr($aria_id).'">'.$value_escaped.'</h1>';
-                        ?>
-                     </header>
+                <section class="format-org-compact-container"<?php if ($aria_id !== '') { ?> aria-labelledby="<?php echo esc_attr($aria_id); ?>"<?php } ?> itemscope itemtype="https://schema.org/Organization">
+                    <?php if ($aria_id !== '') { ?>
+                        <header class="profile-header">
+                            <?php
+                            $profileUrl = in_array('link', $show_fields, true) ? esc_url($final_url) : '';
+                            $value = $profileUrl !== ''
+                                ? '<a itemprop="url" href="' . $profileUrl . '">' . esc_html($displayname) . '</a>'
+                                : esc_html($displayname);
+                            echo '<h1 id="' . esc_attr($aria_id) . '">' . $value . '</h1>';
+                            ?>
+                        </header>
+                    <?php } ?>
                      <div class="profile-details">   
                         <?php
                         

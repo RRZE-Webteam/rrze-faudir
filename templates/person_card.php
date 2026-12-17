@@ -59,38 +59,43 @@ if (!empty($persons)) {
                 $workplaces = $contact->getWorkplaces();
             }
 
-            $aria_id = $person->getRandomId("section-title-");
+            $aria_id = $this->getSectionTitleId($displayname);
+            $profileUrl = esc_url($final_url);
+            $linkName = $profileUrl !== '' && $aria_id !== '' && in_array('link', $show_fields, true);
+            $image = in_array('image', $show_fields, true) ? $person->getImage() : '';
+            // The image can link to the profile even when the name is plain text.
+            $linkImage = $image !== '' && $profileUrl !== '' && filter_var($final_url, FILTER_VALIDATE_URL);
+            $combinedLink = $linkImage && $linkName;
 
-
+            if ($linkImage && !$combinedLink) {
+                $name = $aria_id !== '' ? trim(wp_strip_all_tags($displayname)) : $person->getDisplayNameText((bool) $normalize_titles);
+                $label = $name !== ''
+                    /* Translators: %s is the name of the person shown in the profile image. */
+                    ? sprintf(__('Profile of %s', 'rrze-faudir'), $name)
+                    : __('View profile', 'rrze-faudir');
+                $image = '<a href="' . $profileUrl . '" aria-label="' . esc_attr($label) . '">' . $image . '</a>';
+            }
+            $imageSection = $image !== '' ? '<div class="profile-image-section">' . $image . '</div>' : '';
             ?>
-            <section class="format-card-container" aria-labelledby="<?php echo esc_attr($aria_id); ?>" itemscope itemtype="https://schema.org/Person">
-                <?php if (in_array('image', $show_fields, true)) { ?>
-                    <div class="profile-image-section">
-                        <?php
-                        if (!empty($final_url)) {
-                            echo $person->getImage(link_url: $final_url);
-                        } else {
-                            echo $person->getImage();
-                        }
-                        ?>
-                    </div>
-                <?php } ?>
-
+            <section class="format-card-container"<?php if ($aria_id !== '') { ?> aria-labelledby="<?php echo esc_attr($aria_id); ?>"<?php } ?> itemscope itemtype="https://schema.org/Person">
+                <?php if (!$combinedLink) {
+                    echo $imageSection;
+                } ?>
                 <header class="profile-header">
                     <?php
-                    $value = '';
-                    if (!empty($displayname)) {
-                        if ((!empty($final_url)) && in_array('link', $show_fields, true)) {
-                            $value .= '<a itemprop="url" href="' . esc_url($final_url) . '">';
+                    if ($aria_id !== '') {
+                        // Only the visible name labels the link, even when the photo has a credit.
+                        if ($combinedLink) {
+                            echo '<a class="profile-identity" itemprop="url" href="' . $profileUrl . '" aria-labelledby="' . esc_attr($aria_id) . '">';
+                            echo $imageSection;
                         }
-
-                        $value .= $displayname;
-
-                        if ((!empty($final_url)) && in_array('link', $show_fields, true)) {
-                            $value .= '</a>';
-                        }
-
+                        $value = $linkName && !$combinedLink
+                            ? '<a itemprop="url" href="' . $profileUrl . '">' . $displayname . '</a>'
+                            : $displayname;
                         echo '<h1 id="' . esc_attr($aria_id) . '">' . $value . '</h1>';
+                        if ($combinedLink) {
+                            echo '</a>';
+                        }
                     }
 
                     $organizationHtml = '';

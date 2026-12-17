@@ -32,12 +32,12 @@
 		text-underline-offset: 0.15em;
 	}
 
-	:is(.profile-header, .profile-details, .format-list, .format-table) a:focus-visible {
+	:is(.profile-header, .profile-image-section, .profile-details, .format-list, .format-table) a:focus-visible {
 		outline: 2px solid currentcolor;
 		outline-offset: 2px;
 	}
 
-	:where(.is-style-dark, .has-text-color) & :is(.profile-header, .profile-details, .format-list, .format-table) :is(h1, h2, a) {
+	:where(.is-style-dark, .has-text-color) & :is(.profile-header, .profile-image-section, .profile-details, .format-list, .format-table) :is(h1, h2, a) {
 		color: inherit;
 	}
 

@@ -1576,6 +1576,12 @@ msgstr "Professoren"
 msgid "Profile"
 msgstr "Profil"
 
+#. Translators: %s is the name of the person shown in the profile image.
+#: templates/person_card.php
+#, php-format
+msgid "Profile of %s"
+msgstr "Profil von %s"
+
 #: includes/Settings.php
 msgid "Profile page"
 msgstr "Profilseite"
@@ -2176,7 +2182,7 @@ msgstr "Über die FAUdir Personen ID oder die FAUdir-URL"
 msgid "via phone"
 msgstr "per Telefon"
 
-#: templates/person_compact.php:313
+#: includes/Person.php templates/person_card.php templates/person_compact.php:313
 msgid "View profile"
 msgstr "Zum Profil"
 

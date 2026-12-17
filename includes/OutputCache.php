@@ -9,8 +9,8 @@ defined('ABSPATH') || exit;
 /** Site-local HTML cache shared by embedded directory shortcodes and blocks. */
 final class OutputCache {
     private const GENERATION = 'rrze_faudir_output_generation';
-    private const PERSON_TEMPLATE_VERSION = 2;
-    private const ORG_DEFAULT_TEMPLATE_VERSION = 1;
+    private const PERSON_TEMPLATE_VERSION = 3;
+    private const ORG_TEMPLATE_VERSION = 2;
 
     /**
      * Use the same profile type and taxonomy as the public renderer.
@@ -52,12 +52,14 @@ final class OutputCache {
             $attributes['person_template_version'] = self::PERSON_TEMPLATE_VERSION;
             if (in_array($format, ['compact', 'card', 'table'], true) && FaudirUtils::isFauElemental()) {
                 $attributes['elemental_person_template'] = get_locale();
+            } elseif ($format === 'card') {
+                $attributes['card_locale'] = get_locale();
             } elseif ($format === 'table' && !FaudirUtils::isClassicFauTheme()) {
                 // Keep translated headings separate from the older FAU themes' single-field columns.
                 $attributes['neutral_grouped_table'] = get_locale();
             }
-        } elseif ($display === 'org' && $format === 'default') {
-            $attributes['org_default_template_version'] = self::ORG_DEFAULT_TEMPLATE_VERSION;
+        } elseif ($display === 'org') {
+            $attributes['org_template_version'] = self::ORG_TEMPLATE_VERSION;
         }
         ksort($attributes);
         return Constants::TRANSIENT_PREFIX_SHORTCODE . md5(wp_json_encode([
