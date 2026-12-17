@@ -106,6 +106,24 @@ final class ProfilePageTest extends WP_UnitTestCase {
         self::assertStringNotContainsString('itemprop="license"', $html);
     }
 
+    /** A personal suffix with parentheses keeps its own punctuation in both profile headings. */
+    public function testProfileAndCompactHeadingsRespectPersonalTitleSuffix(): void {
+        $this->record['honorificPrefix'] = 'Dr.';
+        $this->record['honorificSuffix'] = 'LL.M.';
+        $this->record['personalTitleSuffix'] = 'LL.M. (Cambridge)';
+
+        $profile = $this->renderer->renderPersonPage(self::ID);
+        $compact = do_shortcode('[faudir format="compact" identifier="' . self::ID . '" show="displayname"]');
+        foreach ([$profile, $compact] as $html) {
+            $document = new DOMDocument();
+            $document->loadHTML($html, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
+            $xpath = new DOMXPath($document);
+            $name = '//h1//*[@itemprop="name"]';
+            self::assertSame('Dr. Ada Lovelace, LL.M. (Cambridge)', $xpath->evaluate('normalize-space(' . $name . ')'));
+            self::assertSame('LL.M. (Cambridge)', $xpath->evaluate('string(' . $name . '//*[@itemprop="honorificSuffix"])'));
+        }
+    }
+
     /** A cached embed cannot supply a profile page or receive its page-only metadata. */
     public function testProfileAndEmbedsShareApiDataOnly(): void {
         $first = $this->portrait('test-image-3.jpg');

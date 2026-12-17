@@ -505,14 +505,16 @@ class Person {
 
     /**
      * Erzeugt den vollständigen Anzeigenamen als HTML.
-     * Rückgabe immer als HTML-Konstrukt.
+     *
+     * @param bool $normalize Den vorangestellten akademischen Titel normalisieren.
+     * @return string Ausgezeichneter Name oder leer, wenn Vor- und Nachname fehlen.
      */
     public function getDisplayName(bool $normalize = false): string {
         if (empty($this->givenName) && empty($this->familyName)) {
             return '';
         }
 
-        $nameHtml = '<span class="displayname" itemprop="name">';
+        $nameHtml = '';
 
         if (!empty($this->honorificPrefix)) {
             $displayPrefix = $this->honorificPrefix;
@@ -553,13 +555,29 @@ class Person {
             $nameHtml .= '</span>';
         }
 
-        if (!empty($this->honorificSuffix)) {
-            $nameHtml .= ' (<span itemprop="honorificSuffix">' . esc_html($this->honorificSuffix) . '</span>)';
+        return '<span class="displayname" itemprop="name">' . $this->appendHonorificSuffix($nameHtml, html: true) . '</span>';
+    }
+
+    /**
+     * Hängt den nachgestellten Titel an, ohne vorhandene Klammern zu verschachteln.
+     *
+     * @param string $name Sichtbare Namensbestandteile als Text oder bereits maskiertes HTML.
+     * @param bool $html Den Titel als HTML mit Schema.org-Auszeichnung ausgeben.
+     * @return string Zusammengesetzter Name im gewählten Ausgabeformat.
+     */
+    private function appendHonorificSuffix(string $name, bool $html): string {
+        $name = rtrim($name);
+        $suffix = trim((string) $this->honorificSuffix);
+        if ($suffix === '') {
+            return $name;
         }
 
-        $nameHtml .= '</span>';
+        $value = $html ? '<span itemprop="honorificSuffix">' . esc_html($suffix) . '</span>' : $suffix;
+        if (preg_match('/\([^()]*\)/', $suffix)) {
+            return $name . ($name === '' ? '' : ', ') . $value;
+        }
 
-        return $nameHtml;
+        return $name . ($name === '' ? '' : ' ') . '(' . $value . ')';
     }
     
     /**
@@ -587,6 +605,9 @@ class Person {
    }
     /**
      * Liefert den vollständigen Anzeigenamen als Plain-Text.
+     *
+     * @param bool $normalize Den vorangestellten akademischen Titel normalisieren.
+     * @return string Anzeigename mit automatisch gesetzten Trennzeichen.
      */
     public function getDisplayNameText(bool $normalize = false): string {
         $parts = $this->getDisplayNameParts($normalize);
@@ -613,13 +634,7 @@ class Person {
             $chunks[] = $family;
         }
 
-        $text = trim(implode(' ', $chunks));
-
-        if ($parts['honorificSuffix'] !== '') {
-            $text .= ' (' . $parts['honorificSuffix'] . ')';
-        }
-
-        return trim($text);
+        return $this->appendHonorificSuffix(trim(implode(' ', $chunks)), html: false);
     }
     
     /**
@@ -673,7 +688,10 @@ class Person {
 
    /**
     * Rendert nur die in show_fields angeforderten Namensbestandteile als HTML.
-    * Rückgabe immer als HTML.
+    *
+    * @param string[] $showFields Sichtbare Felder in Kleinschreibung.
+    * @param bool $normalize Den vorangestellten akademischen Titel normalisieren.
+    * @return string Ausgezeichneter Name oder leer, wenn keine Teile sichtbar sind.
     */
    private function renderPartialDisplayName(array $showFields = [], bool $normalize = false): string {
        $parts = $this->getDisplayNameParts($normalize);
@@ -720,15 +738,12 @@ class Person {
            $htmlParts[] = '<span itemprop="familyName">' . $familyHtml . '</span>';
        }
 
-       if (in_array('honorificsuffix', $showFields, true) && $parts['honorificSuffix'] !== '') {
-           $htmlParts[] = '(<span itemprop="honorificSuffix">' . esc_html($parts['honorificSuffix']) . '</span>)';
+       $nameHtml = implode(' ', $htmlParts);
+       if (in_array('honorificsuffix', $showFields, true)) {
+           $nameHtml = $this->appendHonorificSuffix($nameHtml, html: true);
        }
 
-       if (empty($htmlParts)) {
-           return '';
-       }
-
-       return '<span class="displayname" itemprop="name">' . implode(' ', $htmlParts) . '</span>';
+       return $nameHtml === '' ? '' : '<span class="displayname" itemprop="name">' . $nameHtml . '</span>';
    }
     
     /*

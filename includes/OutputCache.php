@@ -9,6 +9,7 @@ defined('ABSPATH') || exit;
 /** Site-local HTML cache shared by embedded directory shortcodes and blocks. */
 final class OutputCache {
     private const GENERATION = 'rrze_faudir_output_generation';
+    private const PERSON_TEMPLATE_VERSION = 2;
 
     /**
      * Use the same profile type and taxonomy as the public renderer.
@@ -38,16 +39,18 @@ final class OutputCache {
     }
 
     /**
-     * Separate cached links and theme-specific person templates, including their localized text.
+     * Separate cached links, person markup revisions and localized theme templates.
      *
      * @param array $attributes Resolved display fields, language and selection.
      * @return string WordPress transient key.
      */
     public static function key(array $attributes): string {
-        if (($attributes['display'] ?? 'person') === 'person'
-            && in_array($attributes['format'] ?? '', ['compact', 'card', 'table'], true)
-            && FaudirUtils::isFauElemental()) {
-            $attributes['elemental_person_template'] = get_locale();
+        if (($attributes['display'] ?? 'person') === 'person') {
+            $attributes['person_template_version'] = self::PERSON_TEMPLATE_VERSION;
+            if (in_array($attributes['format'] ?? '', ['compact', 'card', 'table'], true)
+                && FaudirUtils::isFauElemental()) {
+                $attributes['elemental_person_template'] = get_locale();
+            }
         }
         ksort($attributes);
         return Constants::TRANSIENT_PREFIX_SHORTCODE . md5(wp_json_encode([
