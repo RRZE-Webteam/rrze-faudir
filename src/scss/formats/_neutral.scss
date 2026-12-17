@@ -1,0 +1,211 @@
+@use "neutral-profiles";
+@use "neutral-table";
+@use "neutral-card";
+
+// Use the same fallback scope as the service block in both views.
+.faudir:not(:is(.fau-elemental, .wp-theme-FAU-Elemental, .fau-theme) *) {
+	--faudir-neutral-border: 1px solid color-mix(in srgb, currentcolor 22%, transparent);
+	--faudir-neutral-padding: clamp(1rem, 3%, 1.5rem);
+	--faudir-icon-color: currentcolor;
+	--faudir-icon-color-hover: currentcolor;
+	--faudir-figure-textsignature-background: color-mix(in srgb, currentcolor 10%, transparent);
+	--faudir-figure-textsignature-text: currentcolor;
+
+	min-inline-size: 0;
+
+	// Keep typography local to directory fields within each profile.
+	:is(.profile-header, .profile-details, .format-list, .format-table) {
+		--faudir-color-links: var(--color-links, currentcolor);
+
+		.namepart,
+		a {
+			white-space: normal;
+			overflow-wrap: anywhere;
+		}
+	}
+
+	:is(.profile-header h1, .faudir-displayname) a {
+		color: inherit;
+		font-weight: inherit;
+		text-decoration: underline;
+		text-decoration-thickness: 1px;
+		text-underline-offset: 0.15em;
+	}
+
+	:is(.profile-header, .profile-details, .format-list, .format-table) a:focus-visible {
+		outline: 2px solid currentcolor;
+		outline-offset: 2px;
+	}
+
+	:where(.is-style-dark, .has-text-color) & :is(.profile-header, .profile-details, .format-list, .format-table) :is(h1, h2, a) {
+		color: inherit;
+	}
+
+	ul.list-icons,
+	ul.hour-list {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+
+		> li {
+			margin: 0;
+			padding: 0;
+
+			&::before {
+				content: none;
+			}
+		}
+	}
+
+	// Several times, comments and long links can share a single weekday.
+	.workplace-hours ul.hour-list {
+
+		&,
+		li {
+			display: block;
+		}
+
+		.weekday,
+		.daytime {
+			display: inline;
+			padding: 0;
+		}
+
+		.weekday .dayname.grouped {
+			text-wrap: wrap;
+		}
+	}
+
+	// Allow long links to wrap beside their icon.
+	.profile-contact > ul.icon {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: 0.375rem;
+
+		.value {
+			display: block;
+
+			&::after {
+				content: none;
+			}
+
+			+ .value {
+				margin-block-start: 0.375rem;
+			}
+		}
+	}
+
+	.icon:not(.icon-list) :is(a, span.texticon) {
+		max-inline-size: 100%;
+		min-inline-size: 0;
+		align-items: flex-start;
+		gap: 0.4em;
+		hyphens: none;
+		border-radius: 0;
+
+		&::before {
+			margin: max(0px, (1lh - var(--faudir-icon-size)) / 2) 0 0;
+			mask-position: center;
+		}
+	}
+
+	.icon:not(.icon-list) a {
+		text-decoration: underline;
+		text-underline-offset: 0.15em;
+	}
+
+	> .format-list {
+		--faudir-figure-listssize: 80px;
+
+		display: block;
+		margin: var(--faudir-format-margins);
+		padding-inline-start: 1.25em;
+		list-style: disc;
+		overflow-wrap: anywhere;
+
+		> .text-list {
+			display: list-item;
+			padding: 0;
+			margin: 0;
+
+			&::before {
+				content: none;
+			}
+
+			+ .text-list {
+				margin-block-start: 0.75em;
+			}
+		}
+
+		.faudir-displayname {
+			font-weight: 700;
+		}
+
+		// A contact icon already separates its value from the preceding text.
+		.datalist > li:not(.faudir-image) {
+
+			&::after,
+			span.value::after {
+				content: " ";
+				margin: 0;
+				word-spacing: 0.25em;
+			}
+
+			&:not(:has(.icon)) + li:not(.faudir-image, :has(.icon))::before {
+				content: "·\00a0";
+			}
+
+			> span.value:not(.icon, :last-child)::after {
+				content: ", ";
+			}
+		}
+
+		span.value.icon {
+			display: inline;
+		}
+	}
+
+	// Icon-only contacts keep their accessible text and a full-size focus target.
+	.icon.icon-list {
+		--_icon-size: 1.75rem;
+		--_icon-mask-size: 1.25rem;
+		--_icon-margin-right: 0;
+		--_icon-border-width: 0px;
+		--_icon-border-radius: 0;
+		--_icon_background-color: transparent;
+		--_icon-color-hover: currentcolor;
+		--_icon-background-color-hover: color-mix(in srgb, currentcolor 10%, transparent);
+
+		ul.list-icons {
+			display: flex;
+			flex-wrap: wrap;
+			gap: 0.375rem;
+
+			li {
+				display: flex;
+				flex-wrap: wrap;
+				gap: inherit;
+
+				a {
+					margin: 0;
+				}
+
+				br,
+				&::after,
+				.value::after {
+					display: none;
+				}
+			}
+		}
+	}
+
+	> .format-list .icon.icon-list ul.list-icons {
+		display: inline-flex;
+		max-inline-size: 100%;
+		vertical-align: middle;
+	}
+
+	@include neutral-profiles.profiles;
+	@include neutral-table.table;
+	@include neutral-card.card;
+}

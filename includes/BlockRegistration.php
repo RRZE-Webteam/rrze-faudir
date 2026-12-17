@@ -216,13 +216,15 @@ class BlockRegistration {
      * @return string Card markup with the requested layout or the original output.
      */
     private static function applyCardLayout(string $html, array $attributes): string {
+        if (($attributes['selectedFormat'] ?? '') !== 'card'
+            || ($attributes['display'] ?? 'person') !== 'person') {
+            return $html;
+        }
+
         $horizontal = ($attributes['cardLayout'] ?? 'grid') === 'horizontal';
         $alignLeft = ($attributes['cardAlignment'] ?? 'center') === 'left';
-        $roundImage = ($attributes['roundImage'] ?? false) === true;
-        if ((!$horizontal && !$alignLeft && !$roundImage)
-            || ($attributes['selectedFormat'] ?? '') !== 'card'
-            || ($attributes['display'] ?? 'person') !== 'person'
-            || !FaudirUtils::isFauElemental()) {
+        $roundImage = ($attributes['roundImage'] ?? false) === true && FaudirUtils::isFauElemental();
+        if ((!$horizontal && !$alignLeft && !$roundImage) || FaudirUtils::isClassicFauTheme()) {
             return $html;
         }
 

@@ -136,6 +136,7 @@ class REST {
     public function get_settings_payload(): array {
         return [
             'is_fau_elemental'                  => FaudirUtils::isFauElemental(),
+            'supports_card_layout'              => !FaudirUtils::isClassicFauTheme(),
             'show_output_fields_person_default' => $this->config->getDefaultFieldlistByFormat('default', 'person'),
             'show_output_fields_person_page'    => $this->config->getDefaultFieldlistByFormat('page', 'person'),
             'show_output_fields_org_default'    => $this->config->getDefaultFieldlistByFormat('default', 'org'),

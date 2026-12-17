@@ -35,6 +35,7 @@ export interface WPCategory {
 
 export interface SettingsRESTApi {
   is_fau_elemental: boolean;
+  supports_card_layout: boolean;
   show_output_fields_person_default: string[];
   show_output_fields_person_page: string[];
   show_output_fields_org_default: string[];

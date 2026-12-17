@@ -50,13 +50,14 @@ function CardEditor({ display, selectedFormat }) {
 /**
  * Supply only settings and preview responses, leaving the WordPress controls interactive.
  *
- * @param {boolean} elemental Whether the theme supports card options.
+ * @param {"elemental"|"neutral"|"legacy"} theme Theme family reported by the editor API.
  * @param {string} display Person or organization.
  * @param {string} selectedFormat Selected layout.
  */
-async function renderEditor(elemental, display, selectedFormat) {
+async function renderEditor(theme, display, selectedFormat) {
   apiFetch.mockResolvedValue({
-    is_fau_elemental: elemental,
+    is_fau_elemental: theme === "elemental",
+    supports_card_layout: theme !== "legacy",
     avaible_fields_byformat: {
       card: ["image", "displayname"],
       compact: ["image", "displayname"],
@@ -118,7 +119,7 @@ afterEach(() => {
 });
 
 test("card preferences reach the preview independently of visible fields", async () => {
-  await renderEditor(true, "person", "card");
+  await renderEditor("elemental", "person", "card");
   expect(apiFetch).toHaveBeenCalledTimes(1);
   const round = control("Round profile image");
   expect(control("Card layout").value).toBe("grid");
@@ -141,36 +142,40 @@ test("card preferences reach the preview independently of visible fields", async
   expect(round.checked).toBe(true);
 });
 
-test("grid alignment reaches the preview and survives a layout switch", async () => {
-  await renderEditor(true, "person", "card");
-  expect(control("Card alignment").value).toBe("center");
-  selectOption("Card alignment", "left");
-  expect(preview()).toMatchObject({
-    cardAlignment: "left",
-    cardLayout: "grid",
-    selectedFields: ["image", "displayname"],
-  });
-  selectOption("Card layout", "horizontal");
-  expect(control("Card alignment")).toBeUndefined();
-  selectOption("Card layout", "grid");
-  expect(control("Card alignment").value).toBe("left");
-  selectOption("Card alignment", "center");
-  expect(preview().cardAlignment).toBe("center");
-});
-
-test.each([
-  [false, "person", "card"],
-  [true, "person", "compact"],
-  [true, "person", "list"],
-  [true, "person", "table"],
-  [true, "person", "page"],
-  [true, "org", "card"],
-])(
-  "hide card options for Elemental=%s, %s/%s",
-  async (theme, display, format) => {
-    await renderEditor(theme, display, format);
-    expect(control("Card layout")).toBeUndefined();
+test.each(["elemental", "neutral"])(
+  "grid alignment reaches the preview and survives a layout switch in %s themes",
+  async (theme) => {
+    await renderEditor(theme, "person", "card");
+    expect(Boolean(control("Round profile image"))).toBe(theme === "elemental");
+    expect(control("Card alignment").value).toBe("center");
+    selectOption("Card alignment", "left");
+    expect(preview()).toMatchObject({
+      cardAlignment: "left",
+      cardLayout: "grid",
+      selectedFields: ["image", "displayname"],
+    });
+    selectOption("Card layout", "horizontal");
+    expect(preview().cardLayout).toBe("horizontal");
     expect(control("Card alignment")).toBeUndefined();
-    expect(control("Round profile image")).toBeUndefined();
+    selectOption("Card layout", "grid");
+    expect(control("Card alignment").value).toBe("left");
+    selectOption("Card alignment", "center");
+    expect(preview().cardAlignment).toBe("center");
   },
 );
+
+test.each([
+  ["legacy", "person", "card"],
+  ["elemental", "person", "compact"],
+  ["elemental", "person", "list"],
+  ["elemental", "person", "table"],
+  ["elemental", "person", "page"],
+  ["elemental", "org", "card"],
+  ["neutral", "person", "compact"],
+  ["neutral", "org", "card"],
+])("hide card options for %s themes, %s/%s", async (theme, display, format) => {
+  await renderEditor(theme, display, format);
+  expect(control("Card layout")).toBeUndefined();
+  expect(control("Card alignment")).toBeUndefined();
+  expect(control("Round profile image")).toBeUndefined();
+});

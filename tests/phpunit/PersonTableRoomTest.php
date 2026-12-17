@@ -3,7 +3,7 @@
 use RRZE\FAUdir\Config;
 use RRZE\FAUdir\Template;
 
-/** Verify the workplace data that the person table displays in each column. */
+/** Verify the individual workplace columns retained by older FAU themes. */
 final class PersonTableRoomTest extends WP_UnitTestCase {
     /**
      * Render one profile and check the full text of its room and floor cells, including accessible labels.
@@ -14,6 +14,9 @@ final class PersonTableRoomTest extends WP_UnitTestCase {
      * @param string[] $floors Expected floor values in display order.
      */
     public function testWorkplacesAppearInTheirOwnColumns(array $workplaces, array $rooms, array $floors): void {
+        /** Use an older FAU theme with one cell per workplace field. */
+        $templateName = static fn (): string => 'FAU-Einrichtungen';
+        add_filter('template', $templateName);
         $template = new Template(new Config(), dirname(__DIR__, 2) . '/templates/');
         $html = $template->render('person_table', [
             'persons' => [[

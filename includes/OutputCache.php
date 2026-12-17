@@ -10,6 +10,7 @@ defined('ABSPATH') || exit;
 final class OutputCache {
     private const GENERATION = 'rrze_faudir_output_generation';
     private const PERSON_TEMPLATE_VERSION = 2;
+    private const ORG_DEFAULT_TEMPLATE_VERSION = 1;
 
     /**
      * Use the same profile type and taxonomy as the public renderer.
@@ -39,18 +40,24 @@ final class OutputCache {
     }
 
     /**
-     * Separate cached links, person markup revisions and localized theme templates.
+     * Separate cached links, markup revisions and localized theme templates.
      *
      * @param array $attributes Resolved display fields, language and selection.
      * @return string WordPress transient key.
      */
     public static function key(array $attributes): string {
-        if (($attributes['display'] ?? 'person') === 'person') {
+        $display = $attributes['display'] ?? 'person';
+        $format = $attributes['format'] ?? '';
+        if ($display === 'person') {
             $attributes['person_template_version'] = self::PERSON_TEMPLATE_VERSION;
-            if (in_array($attributes['format'] ?? '', ['compact', 'card', 'table'], true)
-                && FaudirUtils::isFauElemental()) {
+            if (in_array($format, ['compact', 'card', 'table'], true) && FaudirUtils::isFauElemental()) {
                 $attributes['elemental_person_template'] = get_locale();
+            } elseif ($format === 'table' && !FaudirUtils::isClassicFauTheme()) {
+                // Keep translated headings separate from the older FAU themes' single-field columns.
+                $attributes['neutral_grouped_table'] = get_locale();
             }
+        } elseif ($display === 'org' && $format === 'default') {
+            $attributes['org_default_template_version'] = self::ORG_DEFAULT_TEMPLATE_VERSION;
         }
         ksort($attributes);
         return Constants::TRANSIENT_PREFIX_SHORTCODE . md5(wp_json_encode([

@@ -32,8 +32,8 @@ if (empty($persons) && !$this->config->get('show_error_message')) {
 
     $lang = FaudirUtils::getLang();
     $show_fields_lower = array_map('strtolower', $show_fields);
-    $isElemental = FaudirUtils::isFauElemental();
-    if ($isElemental) {
+    $useGroupedTable = !FaudirUtils::isClassicFauTheme();
+    if ($useGroupedTable) {
         $groupedRows = [];
         // The name renderer combines selected parts into a single, optionally linked name.
         $nameParts = ['honorificprefix', 'honorificsuffix', 'givenname', 'titleofnobility', 'familyname'];
@@ -44,7 +44,7 @@ if (empty($persons) && !$this->config->get('show_error_message')) {
     }
     ?>
     <div class="faudir-table-container">
-        <?php if (!$isElemental) : ?>
+        <?php if (!$useGroupedTable) : ?>
             <table class="format-table">
                 <tbody>
         <?php endif; ?>
@@ -56,7 +56,7 @@ if (empty($persons) && !$this->config->get('show_error_message')) {
                             }
 
                             $message = $persondata['message'] ?? __('No contact entry could be found.', 'rrze-faudir');
-                            if ($isElemental) {
+                            if ($useGroupedTable) {
                                 $groupedRows[] = ['error' => $message];
                             } else {
                                 ?>
@@ -70,7 +70,7 @@ if (empty($persons) && !$this->config->get('show_error_message')) {
                             continue;
                         }
 
-                        if ($isElemental) {
+                        if ($useGroupedTable) {
                             $row = [];
                         } else {
                             $output = '<tr itemscope itemtype="https://schema.org/Person">';
@@ -229,8 +229,8 @@ if (empty($persons) && !$this->config->get('show_error_message')) {
                                 if (!empty($workplaces) && !empty($contact)) {
                                     $wval = '';
                                     // In the grouped contact cell room and floor already have dedicated fields.
-                                    $room = !$isElemental && in_array('room', $show_fields_lower, true);
-                                    $floor = !$isElemental && in_array('floor', $show_fields_lower, true);
+                                    $room = !$useGroupedTable && in_array('room', $show_fields_lower, true);
+                                    $floor = !$useGroupedTable && in_array('floor', $show_fields_lower, true);
 
                                     $seen = [];
                                     foreach ($workplaces as $wdata) {
@@ -335,7 +335,7 @@ if (empty($persons) && !$this->config->get('show_error_message')) {
 
                             }
 
-                            if ($isElemental) {
+                            if ($useGroupedTable) {
                                 if (trim((string) $value) !== '') {
                                     $group = in_array($key_lower, ['image', 'displayname', 'jobtitle', 'organization'], true)
                                         ? 'person' : 'contact';
@@ -348,7 +348,7 @@ if (empty($persons) && !$this->config->get('show_error_message')) {
                             $output .= '</td>';
                         }
 
-                        if ($isElemental) {
+                        if ($useGroupedTable) {
                             if ($row) {
                                 $groupedRows[] = $row;
                             }
@@ -357,8 +357,8 @@ if (empty($persons) && !$this->config->get('show_error_message')) {
                         }
                     }
         ?>
-        <?php if ($isElemental) : ?>
-            <?php echo $this->render('person_table_elemental', ['rows' => $groupedRows]); ?>
+        <?php if ($useGroupedTable) : ?>
+            <?php echo $this->render('person_table_grouped', ['rows' => $groupedRows]); ?>
         <?php else : ?>
                 </tbody>
             </table>

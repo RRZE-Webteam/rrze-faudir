@@ -23,6 +23,17 @@ Die Funktionssymbole stammen aus [Google Material Symbols Outlined](https://gith
 
 See documenation at https://www.wp.rrze.fau.de
 
+## Darstellungsformate in RRZE 2019 und neutralen Themes
+
+Die verfügbare Breite des FAUdir-Blocks bestimmt das Layout. Das gilt auch für Blöcke in mehrspaltigen Seiten.
+
+- Die Tabelle gruppiert die ausgewählten Felder unter **Person** und **Kontakt**. Unter 560 Pixeln stehen die Kontaktdaten unter den Angaben zur Person. Eine vollständig leere Spalte entfällt.
+- Für **Visitenkarten** stehen im Block das Raster und die horizontale Darstellung zur Wahl. Das Raster beginnt wahlweise links oder zentriert. Die Profilbilder bleiben rund.
+- Unter 480 Pixeln stehen Bild und Text bei horizontalen Visitenkarten, Kompaktansichten und Profilseiten untereinander.
+- Visitenkarten und Kompaktansichten erhalten einen dezenten Rahmen. Listen, Profilseiten und die Standardansicht einer Organisation bleiben offen.
+
+Bei eigenem Tabellen-CSS stehen die Feldklassen jetzt innerhalb der gruppierten Zellen. Zum Beispiel erreicht `.faudir-contact .faudir-email` die E-Mail-Adressen. Die älteren FAU-Themes verwenden weiterhin einzelne Tabellenzellen pro Feld.
+
 ## Profilfotos in FAU-Elemental
 
 Unter **Einstellungen → RRZE FAUdir → Erweitert → Darstellung des Profilfotos** können Administratoren pro Website die Anzeige im Originalseitenverhältnis aktivieren. Die Option ist standardmäßig ausgeschaltet und gilt nur für Einzelprofile mit sichtbarem Foto.

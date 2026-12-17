@@ -10,6 +10,17 @@ class FaudirUtils {
         return strcasecmp(get_template(), 'FAU-Elemental') === 0;
     }
 
+    /**
+     * Recognize the classic FAU themes that keep individual table fields and fixed cards.
+     * Child themes inherit the layout of their parent template.
+     */
+    public static function isClassicFauTheme(): bool {
+        return in_array(strtolower(get_template()), [
+            'fau-einrichtungen', 'fau-medfak', 'fau-natfak',
+            'fau-philfak', 'fau-rwfak', 'fau-techfak',
+        ], true);
+    }
+
     public static function isUsingNetworkKey(): bool  {
         if (is_multisite()) {
             $settingsOptions = get_site_option('rrze_settings');

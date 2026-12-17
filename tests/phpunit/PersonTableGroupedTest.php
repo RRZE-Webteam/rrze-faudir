@@ -4,16 +4,24 @@ declare(strict_types=1);
 
 use RRZE\FAUdir\Config;
 use RRZE\FAUdir\Constants;
+use RRZE\FAUdir\OutputCache;
 use RRZE\FAUdir\Template;
 
-/** Verify grouped, accessible person tables in FAU-Elemental and its child themes. */
+/** Verify grouped, accessible person tables in FAU-Elemental and neutral themes. */
 final class PersonTableGroupedTest extends WP_UnitTestCase {
     private const PROFILE = 'https://example.org/profile';
     private const PERSON = ['identifier' => 'a123456789', 'givenName' => 'Ada', 'familyName' => 'Lovelace'];
+    private string $theme = 'FAU-Elemental';
 
-    /** Simulate the parent theme without activating it or changing site-wide settings. */
-    public function elementalTemplate(): string {
-        return 'FAU-Elemental';
+    /** Simulate theme switches without activating a theme or changing site-wide settings. */
+    public function set_up(): void {
+        parent::set_up();
+        add_filter('template', [$this, 'parentTemplate']);
+    }
+
+    /** Supply the current parent template for WordPress and child themes. */
+    public function parentTemplate(): string {
+        return $this->theme;
     }
 
     /**
@@ -25,7 +33,6 @@ final class PersonTableGroupedTest extends WP_UnitTestCase {
      * @return DOMXPath Parsed table for checks on individual rows and values.
      */
     private function render(array $people, array $fields, array $headers = ['Person', 'Contact']): DOMXPath {
-        add_filter('template', [$this, 'elementalTemplate']);
         $template = new Template(new Config(), dirname(__DIR__, 2) . '/templates/');
         $html = $template->render('person_table', [
             'persons' => $people, 'show_fields' => $fields, 'url' => self::PROFILE, 'role' => '',
@@ -46,8 +53,23 @@ final class PersonTableGroupedTest extends WP_UnitTestCase {
         return $xpath;
     }
 
-    /** The two cells keep their configured field order regardless of the input selection order. */
-    public function testPortraitAndJobStayWithTheNameAndTeaserFollowsContactDetails(): void {
+    /**
+     * Supply each layout that uses the shared grouped table.
+     *
+     * @return string[][] Parent template names.
+     */
+    public static function groupedThemes(): array {
+        return [['FAU-Elemental'], ['rrze-2019'], ['twentytwentyfive']];
+    }
+
+    /**
+     * The two cells keep their configured field order regardless of the input selection order.
+     *
+     * @dataProvider groupedThemes
+     * @param string $theme Parent template for this table.
+     */
+    public function testPortraitAndJobStayWithTheNameAndTeaserFollowsContactDetails(string $theme): void {
+        $this->theme = $theme;
         $postId = self::factory()->post->create([
             'post_type' => 'custom_person', 'post_status' => 'publish', 'post_excerpt' => 'Research summary',
             'meta_input' => ['person_id' => self::PERSON['identifier']],
@@ -142,7 +164,20 @@ final class PersonTableGroupedTest extends WP_UnitTestCase {
         }
     }
 
-    /** A warmed shortcode cache cannot leak the grouped table into other themes or vice versa. */
+    /** Translated neutral headers must vary with the site locale even for a fixed directory language. */
+    public function testNeutralTableCacheSeparatesLocales(): void {
+        $this->theme = 'rrze-2019';
+        $attributes = ['format' => 'table', 'lang' => 'en'];
+        $key = OutputCache::key($attributes);
+        /** Switch only the locale used by the translated column headings. */
+        $locale = static fn (): string => 'de_DE_formal';
+        add_filter('locale', $locale);
+        self::assertNotSame($key, OutputCache::key($attributes));
+        remove_filter('locale', $locale);
+        self::assertSame($key, OutputCache::key($attributes));
+    }
+
+    /** A warmed shortcode cache cannot leak grouped tables into older FAU themes or vice versa. */
     public function testThemeSwitchSeparatesTableMarkup(): void {
         wp_set_current_user(0);
         update_option('rrze_faudir_options', ['api_key' => 'fixture']);
@@ -162,14 +197,17 @@ final class PersonTableGroupedTest extends WP_UnitTestCase {
         };
         add_filter('pre_http_request', $fixture, 1, 3);
         $shortcode = '[faudir format="table" identifier="' . self::PERSON['identifier'] . '" show="displayname,email"]';
+        $this->theme = 'FAU-Einrichtungen';
         $legacy = do_shortcode($shortcode);
         self::assertStringContainsString('<td class="faudir-email">', $legacy);
-        add_filter('template', [$this, 'elementalTemplate']);
-        $grouped = do_shortcode($shortcode);
-        self::assertStringContainsString('is-grouped', $grouped);
-        self::assertStringContainsString('class="faudir-contact"', $grouped);
-        self::assertSame($grouped, do_shortcode($shortcode));
-        remove_filter('template', [$this, 'elementalTemplate']);
+        foreach (['rrze-2019', 'FAU-Elemental'] as $theme) {
+            $this->theme = $theme;
+            $grouped = do_shortcode($shortcode);
+            self::assertStringContainsString('is-grouped', $grouped);
+            self::assertStringContainsString('class="faudir-contact"', $grouped);
+            self::assertSame($grouped, do_shortcode($shortcode));
+        }
+        $this->theme = 'FAU-Natfak';
         self::assertSame($legacy, do_shortcode($shortcode));
     }
 }

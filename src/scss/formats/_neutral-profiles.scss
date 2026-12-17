@@ -1,0 +1,146 @@
+/// Lay out directory profiles without styling biography blocks.
+@mixin profiles {
+
+	> .format-compact > .format-compact-container,
+	> .format-org-compact:not(.is-default) > .format-org-compact-container {
+		border: var(--faudir-neutral-border);
+		padding: var(--faudir-neutral-padding);
+		color: inherit;
+	}
+
+	> .format-compact > .format-compact-container {
+		--faudir-profile-image-size: 128px;
+	}
+
+	> .format-page > .format-page-container {
+		--faudir-profile-image-size: 160px;
+	}
+
+	> .format-page > .format-page-container,
+	> .format-org-compact.is-default > .format-org-compact-container {
+		--faudir-profile-title-size: 1.5em;
+	}
+
+	// Organization descriptions may contain bare URLs outside the contact links.
+	> .format-org-compact .profile-content {
+		overflow-wrap: anywhere;
+
+		.text,
+		p:last-child {
+			margin-block: 0;
+		}
+	}
+
+	> :is(.format-compact, .format-page, .format-org-compact) > :is(.format-compact-container, .format-page-container, .format-org-compact-container) {
+		--faudir-profile-padding: 0;
+		display: grid;
+		grid-template: none / minmax(0, 1fr);
+		align-items: start;
+		gap: 1rem;
+		margin-block-end: 1rem;
+
+		// Auto-placement skips optional sections without reserving an empty row.
+		> :is(.profile-image-section, .profile-header, .profile-details, .profile-content-region) {
+			grid-area: auto;
+			min-inline-size: 0;
+		}
+
+		&:not(:has(> * > *)),
+		> :not(:has(> *)) {
+			display: none;
+		}
+
+		> .profile-header {
+			display: flex;
+			flex-direction: column;
+			gap: 0.25rem;
+			margin: 0;
+			overflow-wrap: anywhere;
+
+			> h1 {
+				margin: 0;
+				font-size: var(--faudir-profile-title-size, 1.25em);
+				font-weight: 700;
+				line-height: 1.25;
+			}
+
+			> p {
+				font-weight: inherit;
+			}
+		}
+
+		> .profile-image-section {
+			--faudir-profile-image-width: 100%;
+			--faudir-profile-image-height: auto;
+			justify-self: center;
+			width: min(100%, var(--faudir-profile-image-size));
+			height: auto;
+			overflow-wrap: anywhere;
+
+			figure {
+				width: 100%;
+			}
+
+			img,
+			.signature .text {
+				aspect-ratio: 1;
+			}
+
+			figcaption p {
+				margin: 0.25rem 0 0;
+			}
+		}
+
+		> .profile-content-region {
+			grid-column: 1 / -1;
+		}
+
+		> .profile-details {
+			display: flex;
+			flex-direction: column;
+			gap: 0.75rem;
+
+			> :not(.profile-content) {
+				margin: 0;
+				overflow-wrap: anywhere;
+			}
+
+			> :is(.profile-contact, .profile-address, .profile-consultation) {
+
+				h2:not(.screen-reader-text) {
+					margin: 0 0 0.25rem;
+					font-size: 1em;
+					font-weight: 700;
+				}
+
+				:is(address, .workplace-address, .workplace-hours, .hour-list, .roomfloor) {
+					margin: 0;
+				}
+
+				> * + :is(h2, .workplace-address, .workplace-hours) {
+					margin-block-start: 0.75rem;
+				}
+			}
+		}
+	}
+
+	// Each person format already establishes its own inline-size container.
+	@container (min-width: 480px) {
+
+		> .format-compact > .format-compact-container:has(> .profile-image-section) {
+			grid-template-columns: var(--faudir-profile-image-size) minmax(0, 1fr);
+
+			> .profile-image-section {
+				grid-area: 1 / 1 / span 2;
+			}
+		}
+
+		> .format-page > .format-page-container:has(> .profile-image-section) {
+			grid-template-columns: minmax(0, 1fr) var(--faudir-profile-image-size);
+
+			> .profile-image-section {
+				grid-area: 1 / 2 / span 2;
+			}
+		}
+	}
+}

@@ -20,7 +20,7 @@ if (empty($orgdata) && !$this->config->get('show_error_message')) {
      
     
     if (!empty($orgdata)) { ?>
-    <div class="format-org-compact">
+    <div class="format-org-compact is-default">
     <?php 
 
                 $org = new Organization($orgdata);          

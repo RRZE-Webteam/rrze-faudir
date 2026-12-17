@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use RRZE\FAUdir\Constants;
 
-/** Exercise FAU-Elemental card markup through the registered block, shortcode and editor API. */
+/** Exercise theme-dependent cards through the registered block, shortcode and editor API. */
 final class PersonCardTest extends WP_UnitTestCase {
     private const ID = 'a123456789';
     private const FIELDS = ['displayname', 'jobTitle', 'organization', 'teasertext', 'email', 'socialmedia'];
@@ -65,6 +65,20 @@ final class PersonCardTest extends WP_UnitTestCase {
     }
 
     /**
+     * Describe the options supported by each parent theme.
+     *
+     * @return array[] Parent template, layout support and FAU-Elemental status.
+     */
+    public static function cardThemes(): array {
+        return [
+            'Elemental' => ['FAU-Elemental', true, true],
+            'RRZE' => ['rrze-2019', true, false],
+            'neutral' => ['twentytwentyfive', true, false],
+            'legacy' => ['FAU-Einrichtungen', false, false],
+        ];
+    }
+
+    /**
      * Pass saved attributes through WordPress block parsing and rendering.
      *
      * @param array $attributes Options overriding the default person card.
@@ -100,19 +114,31 @@ final class PersonCardTest extends WP_UnitTestCase {
 
     /** Switching themes changes the source order without invalidating the original cached card. */
     public function testThemeSwitchSeparatesCardMarkup(): void {
-        $legacy = $this->render(self::BOTH);
-        $this->assertReadingOrder($legacy, false);
-        self::assertStringContainsString('class="format-card"', $legacy);
+        $original = $this->render();
+        $this->assertReadingOrder($original, false);
+        self::assertStringContainsString('class="format-card"', $original);
         add_filter('template', [$this, 'elementalTemplate']);
         $this->assertReadingOrder($this->render(self::BOTH), true);
         remove_filter('template', [$this, 'elementalTemplate']);
-        self::assertSame($legacy, $this->render());
+        self::assertSame($original, $this->render());
         self::assertSame(2, $this->htmlWrites);
     }
 
-    /** Block options vary independently on top of a single cached shortcode result. */
-    public function testCardOptionsDoNotLeakBetweenBlocksOrShortcodes(): void {
-        add_filter('template', [$this, 'elementalTemplate']);
+    /**
+     * Block options vary independently on top of a single cached shortcode result.
+     *
+     * @dataProvider cardThemes
+     * @param string $template Simulated parent template.
+     * @param bool $supportsLayout Whether grid alignment and horizontal layout are available.
+     * @param bool $elemental Whether the theme supports changing the image shape.
+     */
+    public function testCardOptionsDoNotLeakBetweenBlocksOrShortcodes(
+        string $template,
+        bool $supportsLayout,
+        bool $elemental
+    ): void {
+        /** Simulate the parent template without switching the installed theme. */
+        add_filter('template', static fn(): string => $template);
         $cases = [
             self::BOTH,
             ['roundImage' => true],
@@ -128,18 +154,18 @@ final class PersonCardTest extends WP_UnitTestCase {
         foreach ($cases as $options) {
             $tags = new WP_HTML_Tag_Processor($this->render($options));
             self::assertTrue($tags->next_tag(['class_name' => 'format-card']));
-            $horizontal = ($options['cardLayout'] ?? 'grid') === 'horizontal';
+            $horizontal = $supportsLayout && ($options['cardLayout'] ?? 'grid') === 'horizontal';
             self::assertSame($horizontal, $tags->has_class('is-horizontal'));
             self::assertSame(
-                !$horizontal && ($options['cardAlignment'] ?? 'center') === 'left',
+                $supportsLayout && !$horizontal && ($options['cardAlignment'] ?? 'center') === 'left',
                 $tags->has_class('is-aligned-left')
             );
-            self::assertSame($options['roundImage'] ?? false, $tags->has_class('has-round-image'));
+            self::assertSame($elemental && ($options['roundImage'] ?? false), $tags->has_class('has-round-image'));
         }
         self::assertSame(1, $this->htmlWrites);
         $shortcode = '[faudir format="card" identifier="' . self::ID . '" show="' . implode(',', self::FIELDS) . '"]';
         $html = do_shortcode($shortcode);
-        $this->assertReadingOrder($html, true);
+        $this->assertReadingOrder($html, $elemental);
         self::assertStringContainsString('class="format-card"', $html);
     }
 
@@ -162,12 +188,20 @@ final class PersonCardTest extends WP_UnitTestCase {
         self::assertStringEndsWith('<div class="format-card"></div></div>', $html);
     }
 
-    /** The authenticated editor API reports theme support without persisting it in site options. */
-    public function testSettingsReportTheCurrentParentTheme(): void {
+    /**
+     * The editor API reports layout support independently of FAU-Elemental image options.
+     *
+     * @dataProvider cardThemes
+     * @param string $template Simulated parent template.
+     * @param bool $supportsLayout Whether the editor should expose the layout controls.
+     * @param bool $elemental Whether the editor should expose image shape.
+     */
+    public function testSettingsReportTheCurrentParentTheme(string $template, bool $supportsLayout, bool $elemental): void {
         wp_set_current_user(self::factory()->user->create(['role' => 'editor']));
-        $endpoint = '/wp/v2/settings/rrze_faudir_options';
-        self::assertFalse(rest_do_request($endpoint)->get_data()['is_fau_elemental']);
-        add_filter('template', [$this, 'elementalTemplate']);
-        self::assertTrue(rest_do_request($endpoint)->get_data()['is_fau_elemental']);
+        /** Simulate the parent template without switching the installed theme. */
+        add_filter('template', static fn(): string => $template);
+        $settings = rest_do_request('/wp/v2/settings/rrze_faudir_options')->get_data();
+        self::assertSame($supportsLayout, $settings['supports_card_layout']);
+        self::assertSame($elemental, $settings['is_fau_elemental']);
     }
 }

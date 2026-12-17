@@ -249,7 +249,7 @@ class EnqueueScripts {
     }
 
     /**
-     * Refresh admin assets and FAU-Elemental styles together with their markup after a rebuild.
+     * Refresh admin assets and directory styles together with their markup after a rebuild.
      *
      * @param string $asset Path relative to the plugin directory.
      * @return string Plugin version, with the build timestamp when needed.
@@ -257,7 +257,7 @@ class EnqueueScripts {
     private static function get_asset_version(string $asset): string {
         $version = plugin()->getVersion();
         $path = plugin()->getDirectory() . $asset;
-        $useTimestamp = is_admin() || (str_ends_with($asset, '.css') && FaudirUtils::isFauElemental());
+        $useTimestamp = is_admin() || str_ends_with($asset, '.css');
         return $useTimestamp && is_file($path) ? $version . '.' . filemtime($path) : $version;
     }
 }

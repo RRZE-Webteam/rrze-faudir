@@ -11,7 +11,7 @@ interface ShowHideSelectorProps {
 }
 
 /**
- * Share field selection and FAU-Elemental card options between setup and the inspector.
+ * Share field selection and theme-supported card options between setup and the inspector.
  *
  * @param props - Block attributes, their updater and the name-format availability callback.
  * @returns The controls supported by the selected format and active theme.
@@ -70,7 +70,7 @@ export default function ShowHideSelector({
 
   return (
     <div>
-      {settings?.is_fau_elemental &&
+      {settings?.supports_card_layout &&
         display === "person" &&
         selectedFormat === "card" && (
           <>
@@ -94,12 +94,14 @@ export default function ShowHideSelector({
                 onChange={(cardAlignment) => setAttributes({ cardAlignment })}
               />
             )}
-            <CheckboxControl
-              label={__("Round profile image", "rrze-faudir")}
-              checked={attributes.roundImage}
-              disabled={!shownFields.includes("image")}
-              onChange={(roundImage) => setAttributes({ roundImage })}
-            />
+            {settings.is_fau_elemental && (
+              <CheckboxControl
+                label={__("Round profile image", "rrze-faudir")}
+                checked={attributes.roundImage}
+                disabled={!shownFields.includes("image")}
+                onChange={(roundImage) => setAttributes({ roundImage })}
+              />
+            )}
           </>
         )}
       <h4>{__("Select fields", "rrze-faudir")}</h4>

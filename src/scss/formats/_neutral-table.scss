@@ -1,0 +1,132 @@
+@use "../mixins";
+
+/// Allow a theme to wrap the table in a scroll container.
+@mixin table {
+
+	.faudir-table-container .format-table.is-grouped {
+		width: 100%;
+		table-layout: fixed;
+		border-collapse: collapse;
+		border: 0;
+		color: inherit;
+		line-height: 1.5;
+
+		thead,
+		tbody,
+		tr,
+		th,
+		td {
+			background: transparent;
+			border: 0;
+			color: inherit;
+		}
+
+		tr {
+			display: table-row;
+			margin: 0;
+		}
+
+		th,
+		td {
+			width: auto;
+			min-width: 0;
+			padding: 1rem 0;
+			vertical-align: top;
+			text-align: start;
+			overflow-wrap: anywhere;
+			font-size: inherit;
+
+			&:where(:first-child:not(:last-child)) {
+				padding-inline-end: 1.25rem;
+			}
+		}
+
+		th {
+			padding-block: 0 0.5rem;
+			border-bottom: 2px solid currentcolor;
+		}
+
+		th,
+		.faudir-displayname {
+			font-weight: 700;
+		}
+
+		tbody tr + tr td {
+			border-top: var(--faudir-neutral-border);
+		}
+
+		.faudir-image {
+			float: inline-start;
+			width: min(30%, 80px);
+			margin-inline-end: 0.875rem;
+
+			figure,
+			figcaption p {
+				margin: 0;
+			}
+
+			img,
+			.signature .text {
+				display: block;
+				width: 100%;
+				height: auto;
+				aspect-ratio: 1;
+				object-fit: cover;
+			}
+
+			.signature .text {
+				background: var(--faudir-figure-textsignature-background);
+				text-align: center;
+				align-content: center;
+				font-weight: 700;
+			}
+		}
+
+		.faudir-table-fields {
+			display: grid;
+			grid-template-columns: minmax(0, 1fr);
+			gap: 0.25rem;
+
+			> div > span:not(.screen-reader-text) {
+				display: block;
+			}
+
+			:is(p, address, .workplace-hours, .workplace-address):last-child {
+				margin-bottom: 0;
+			}
+		}
+
+		// A single selected group can use the whole row and keep its visible heading.
+		@container faudir-table (width < 560px) {
+
+			&:has(th + th) {
+				display: block;
+
+				thead {
+
+					@include mixins.sr-only;
+				}
+
+				tbody {
+					display: block;
+				}
+
+				tbody tr {
+					display: grid;
+					grid-template-columns: minmax(0, 1fr);
+					padding-block: 1rem;
+					border-top: var(--faudir-neutral-border);
+
+					td {
+						border: 0;
+						padding: 0;
+					}
+
+					td:has(> div) + td:has(> div) {
+						margin-block-start: 0.75rem;
+					}
+				}
+			}
+		}
+	}
+}

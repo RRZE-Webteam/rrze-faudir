@@ -1,0 +1,108 @@
+/// Adapt the card layout to the available column.
+@mixin card {
+
+	> .format-card {
+
+		&.is-aligned-left {
+			justify-content: flex-start;
+		}
+
+		> .format-card-container {
+			display: grid;
+			grid-template-columns: minmax(0, 1fr);
+			align-content: start;
+			gap: 0.875rem;
+			box-sizing: border-box;
+			width: min(100%, 16rem);
+			min-width: 0;
+			padding: var(--faudir-neutral-padding);
+			border: var(--faudir-neutral-border);
+			overflow-wrap: anywhere;
+		}
+
+		.profile-image-section {
+			width: min(100%, 9rem);
+
+			figure,
+			> a {
+				display: block;
+				width: 100%;
+				margin: 0;
+			}
+
+			img,
+			figure.signature .text {
+				display: block;
+				width: 100%;
+				height: auto;
+				aspect-ratio: 1;
+				border-radius: 50%;
+			}
+
+			figcaption p {
+				margin: 0.25rem 0 0;
+			}
+		}
+
+		.profile-header,
+		.profile-details {
+			display: grid;
+			grid-template-columns: minmax(0, 1fr);
+			align-content: start;
+			gap: 0.25rem;
+		}
+
+		.profile-header {
+
+			h1 {
+				margin: 0;
+				font-size: 1.25em;
+				font-weight: 700;
+				line-height: 1.25;
+			}
+
+			:is(.jobtitle, .organisation_name) {
+				margin: 0;
+				font-weight: inherit;
+			}
+		}
+
+		.icon.icon-list ul.list-icons {
+			justify-content: center;
+		}
+
+		&.is-horizontal > .format-card-container {
+			width: 100%;
+
+			@container faudir-card-container (min-width: 480px) {
+				column-gap: 1.5rem;
+
+				&:has(.profile-image-section figure) {
+					grid-template-columns: 7rem minmax(0, 1fr);
+					grid-template-rows: auto 1fr;
+
+					.profile-image-section {
+						grid-area: 1 / 1 / -1;
+					}
+				}
+
+				.profile-header,
+				.profile-details {
+					text-align: start;
+				}
+
+				.icon.icon-list ul.list-icons {
+					justify-content: start;
+				}
+			}
+		}
+
+		> .format-card-container:not(:has(figure, h1, p:not(:empty), .profile-details > div)),
+		> .format-card-container > .profile-image-section:not(:has(figure)),
+		> .format-card-container > .profile-header:not(:has(> :not(:empty))),
+		> .format-card-container > .profile-details:not(:has(> div)),
+		> .format-card-container .profile-header p:empty {
+			display: none;
+		}
+	}
+}
