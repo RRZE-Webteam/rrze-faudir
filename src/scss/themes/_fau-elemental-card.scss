@@ -142,6 +142,17 @@
             }
         }
 
+        // Align content within each grid card independently of the card group's alignment.
+        &:not(.is-horizontal) {
+            .profile-header, .profile-details, figcaption {
+                text-align: start;
+            }
+
+            .icon.icon-list ul {
+                justify-content: start;
+            }
+        }
+
         &.is-horizontal > .format-card-container {
             width: 100%;
 
