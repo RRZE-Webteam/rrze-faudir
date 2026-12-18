@@ -278,6 +278,16 @@
 
                 .profile-details {
                     margin-bottom: .75rem;
+
+                    // When the photo sets the card height, let the last row reach the bottom.
+                    &:has(> .profile-link) {
+                        align-content: stretch;
+                        align-items: start;
+                    }
+
+                    > .profile-link {
+                        align-self: end;
+                    }
                 }
 
                 &:has(figcaption) :is(.profile-header, .profile-details) {
