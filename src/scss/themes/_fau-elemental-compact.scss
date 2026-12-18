@@ -1,12 +1,24 @@
-// Only top-level cards may extend beyond the theme's text column.
 :is(.fau-elemental, .wp-theme-FAU-Elemental) {
+    // Only direct children of the text column need to extend into its margins.
     .wp-block-post-content > .faudir:has(> .format-compact),
     .is-root-container > .wp-block-rrze-faudir-block:has(.format-compact) {
-        max-width: var(--base-max-width, 1094px);
         margin-inline: var(--faue_base-max-width_bleed_inline-margin, auto);
+    }
 
-        .faudir {
-            max-width: none;
+    // Top-level groups already span the page. Keep their gutters outside the card width.
+    :is(.wp-block-post-content, .is-root-container) {
+        &,
+        > .wp-block-group:not(.is-layout-flex, .is-layout-grid) {
+            > .faudir:has(> .format-compact),
+            > .wp-block-rrze-faudir-block:has(.format-compact) {
+                max-width: var(--base-max-width, 1094px);
+                box-sizing: content-box;
+            }
+
+            // In Gutenberg the outer block sets the width of the server-rendered preview.
+            > .wp-block-rrze-faudir-block .faudir:has(> .format-compact) {
+                max-width: none;
+            }
         }
     }
 
